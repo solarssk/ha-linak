@@ -220,30 +220,35 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def async_start_background_connection(self, entry: ConfigEntry) -> None:
         """Start the owned refresh after setup or loss of a runtime link."""
-        self._recovery_task = entry.async_create_background_task(
+        task = entry.async_create_background_task(
             self.hass,
             self._async_recover(),
             "LINAK connection recovery",
             eager_start=False,
         )
+        self._recovery_task = task
+        # Completion also covers cancellation before the coroutine starts.
+        task.add_done_callback(self._clear_recovery_task)
+
+    @callback
+    def _clear_recovery_task(self, task: asyncio.Task[None]) -> None:
+        if self._recovery_task is task:
+            self._recovery_task = None
 
     async def _async_recover(self) -> None:
         """Use the coordinator's serialized refresh, never replay a control."""
-        try:
-            if (
-                not self._closed
-                and not self.hass.is_stopping
-                and self.connection_wanted
-                and self.config_entry is not None
-                and self.config_entry.state is ConfigEntryState.LOADED
-                and (self.desk is None or not self.desk.connected)
-            ):
-                # The debounced request API may return before a delayed refresh
-                # starts. Own the serialized refresh until it finishes so unload
-                # can cancel and drain the actual connector work.
-                await self.async_refresh()
-        finally:
-            self._recovery_task = None
+        if (
+            not self._closed
+            and not self.hass.is_stopping
+            and self.connection_wanted
+            and self.config_entry is not None
+            and self.config_entry.state is ConfigEntryState.LOADED
+            and (self.desk is None or not self.desk.connected)
+        ):
+            # The debounced request API may return before a delayed refresh
+            # starts. Own the serialized refresh until it finishes so unload
+            # can cancel and drain the actual connector work.
+            await self.async_refresh()
 
     def _validate_control_reference(self, state: DeskState) -> None:
         """A changed calibration can invalidate previously configured bounds."""
@@ -548,8 +553,6 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         if (task := self._recovery_task) is not None:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-            if self._recovery_task is task:
-                self._recovery_task = None
 
     async def async_close(self) -> None:
         self._closed = True

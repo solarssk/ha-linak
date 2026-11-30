@@ -8,6 +8,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState, SOURCE_BLUETOOTH
 from homeassistant.core import CoreState
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
@@ -23,6 +24,69 @@ from test_connection_ownership import (
 from test_native_controls import ADDRESS, DEVICE, MotionBleak
 
 from custom_components.ha_linak.const import DOMAIN
+
+
+@pytest.mark.parametrize("release", [False, True])
+async def test_registered_desk_loads_while_its_connection_is_stalled(hass, release):
+    """The entry and diagnostics are ready before the first radio result."""
+    entry = await add_entry(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, ADDRESS)}, name="Desk"
+    )
+    fake = MotionBleak()
+    connecting, cancelled = asyncio.Event(), asyncio.Event()
+
+    async def stall(*_args, **_kwargs):
+        try:
+            connecting.set()
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    with radio(fake) as (_, connect):
+        connect.side_effect = stall
+        async with asyncio.timeout(2):
+            await start(hass, entry)
+            await connecting.wait()
+        assert entry.state is ConfigEntryState.LOADED
+        assert hass.states.get(CONNECTION).state == "off"
+        assert hass.states.get(HEIGHT).state == "unavailable"
+        assert hass.states.get("number.desk_target_height").state == "unavailable"
+        assert not entry.runtime_data.last_update_success
+        connect.assert_awaited_once()
+        if release:
+            await entry.runtime_data.async_set_connection_wanted(False)
+            assert cancelled.is_set()
+            await tick(hass)
+            connect.assert_awaited_once()
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert cancelled.is_set()
+        assert dr.async_get(hass).async_get(device.id) is not None
+        assert motion_writes(fake) == []
+
+
+async def test_registered_desk_gets_fresh_height_after_offline_start(hass):
+    entry = await add_entry(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, ADDRESS)}, name="Desk"
+    )
+    fake = MotionBleak()
+    with radio(fake) as (lookup, connect):
+        lookup.return_value = None
+        await start(hass, entry)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert entry.state is ConfigEntryState.LOADED
+        assert hass.states.get(CONNECTION).state == "off"
+        assert "not reachable" in str(entry.runtime_data.last_exception)
+        connect.assert_not_called()
+
+        lookup.return_value = DEVICE
+        await tick(hass)
+        connect.assert_awaited_once()
+        assert hass.states.get(CONNECTION).state == "on"
+        assert hass.states.get(HEIGHT).state == "82"
+        assert motion_writes(fake) == []
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_live_link_survives_missing_discovery_metadata(hass):

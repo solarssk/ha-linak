@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 🐛 Fixes
+
+- Load the entities of a registered desk before Bluetooth connects. The connection sensor reports disconnected while the first attempt runs in the background. Height and controls require a fresh read.
+
 ## 0.2.0-beta.1
 
 This prerelease improves Bluetooth session retention and read-only reconnect recovery. It is intended for supervised testing before 0.2.0.

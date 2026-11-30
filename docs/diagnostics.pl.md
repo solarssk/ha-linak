@@ -4,6 +4,8 @@
 
 Ten poradnik pomaga opisać problem, zebrać dostępne dane i przygotować zgłoszenie. Nie musisz ustalać przyczyny. Szczegółowa [analiza etapów połączenia i kodów błędów](diagnostics.md#choose-the-symptom) jest osobnym materiałem po angielsku.
 
+Po uruchomieniu HA encja Połączenie dla wcześniej zarejestrowanego biurka może od razu pokazać stan wyłączony. Oznacza to, że wpis się załadował, a połączenie Bluetooth jest nadal sprawdzane w tle. Bieżąca wysokość i sterowanie staną się dostępne po zweryfikowanym odczycie.
+
 ## Zgłoszenie i logi po polsku
 
 Wypełnij [polski formularz błędu](https://github.com/solarssk/ha-linak/issues/new?template=bug.pl.yml), a brakujące informacje oznacz „nie wiem”. Nie powtarzaj nieoczekiwanego ruchu, nie zrywaj połączenia podczas jazdy i nie resetuj parowania dla zebrania logów.

@@ -248,6 +248,7 @@ async def test_existing_fallback_device_name_is_improved_without_overwriting_use
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         assert entry.title == title
+        await hass.async_block_till_done(wait_background_tasks=True)
         assert devices.async_get(device.id).name == expected
         assert devices.async_get(device.id).name_by_user == user_name
         assert await hass.config_entries.async_unload(entry.entry_id)
@@ -418,11 +419,11 @@ async def test_ambiguous_optional_name_characteristic_does_not_block_readings():
 
 
 def test_missing_runtime_desk_does_not_change_a_saved_title(hass):
-    from custom_components.ha_linak import _repair_title
+    from custom_components.ha_linak.coordinator import LinakCoordinator
 
     entry = MockConfigEntry(domain=DOMAIN, title="LINAK", data={CONF_ADDRESS: ADDRESS})
-    coordinator = SimpleNamespace(address=ADDRESS, desk=None)
-    _repair_title(hass, entry, coordinator)
+    coordinator = LinakCoordinator(hass, entry)
+    coordinator.async_repair_title()
     assert entry.title == "LINAK"
 
 

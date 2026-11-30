@@ -31,7 +31,11 @@ async def test_registered_desk_loads_while_its_connection_is_stalled(hass, relea
     """The entry and diagnostics are ready before the first radio result."""
     entry = await add_entry(hass)
     device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, identifiers={(DOMAIN, ADDRESS)}, name="Desk"
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, ADDRESS)},
+        name="Desk",
+        model="DPG1C",
+        sw_version="1.2.3",
     )
     fake = MotionBleak()
     connecting, cancelled = asyncio.Event(), asyncio.Event()
@@ -52,6 +56,10 @@ async def test_registered_desk_loads_while_its_connection_is_stalled(hass, relea
         assert hass.states.get(CONNECTION).state == "off"
         assert hass.states.get(HEIGHT).state == "unavailable"
         assert hass.states.get("number.desk_target_height").state == "unavailable"
+        registered = dr.async_get(hass).async_get(device.id)
+        assert registered is not None
+        assert registered.model == "DPG1C"
+        assert registered.sw_version == "1.2.3"
         assert not entry.runtime_data.last_update_success
         connect.assert_awaited_once()
         if release:
@@ -143,6 +151,17 @@ async def test_release_cancels_a_queued_recovery(hass):
         assert connect.call_count == 1
         assert not coordinator.desk.connected
         assert motion_writes(fake) == []
+
+        await coordinator.async_set_connection_wanted(True)
+        connect.assert_awaited()
+        assert connect.call_count == 2
+        replacement = MotionBleak()
+        connect.side_effect = replacement.reconnect
+        fake.is_connected = False
+        coordinator.desk._disconnected(fake)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert connect.call_count == 3
+        assert coordinator.desk.client is replacement
         await hass.config_entries.async_unload(entry.entry_id)
 
 

@@ -391,16 +391,18 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         ):
             if (DOMAIN, self.address) not in device.identifiers:
                 continue
+            model = identity.model or device.model
+            firmware = identity.firmware or device.sw_version
             if (
                 device.name != self.name
-                or device.model != identity.model
-                or device.sw_version != identity.firmware
+                or device.model != model
+                or device.sw_version != firmware
             ):
                 registry.async_update_device(
                     device.id,
                     name=self.name,
-                    model=identity.model,
-                    sw_version=identity.firmware,
+                    model=model,
+                    sw_version=firmware,
                 )
 
     async def async_set_reminder_profile(self, profile: int) -> None:
@@ -546,6 +548,8 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         if (task := self._recovery_task) is not None:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+            if self._recovery_task is task:
+                self._recovery_task = None
 
     async def async_close(self) -> None:
         self._closed = True

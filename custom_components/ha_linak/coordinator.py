@@ -9,7 +9,7 @@ from bleak.exc import BleakError
 from bleak.backends.device import BLEDevice
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.const import CONF_ADDRESS
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -20,6 +20,7 @@ from .connection_intent import remember_connection, wants_connection
 from .const import DOMAIN
 from .control_settings import ControlSettings
 from .motion import MotionError, MotionFailure, MotionStopped
+from .naming import DEFAULT_NAME, desk_name
 from .protocol import ReminderClientInactive
 from .reminder_settings import InvalidReminderInterval, ReminderProfileActive
 from .operation import OperationStatus
@@ -76,9 +77,15 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.last_update_success = False
         self.async_update_listeners()
 
+    @callback
+    def async_start_disconnected(self) -> None:
+        """Seed the platforms before the first live data is available."""
+        self.data = DeskState()
+        self.last_update_success = False
+
     async def async_start_released(self) -> None:
         """Load the entities of a persisted release without touching the radio."""
-        self.data = DeskState()
+        self.async_start_disconnected()
         if self.desk is not None:
             # A setup wizard may still hold a link; the owner asked for none.
             await self.desk.release()
@@ -115,6 +122,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
 
     async def _release(self) -> None:
         try:
+            await self._async_cancel_background_connection()
             if self.desk is not None:
                 await self.desk.release()
         except MotionError as err:
@@ -207,31 +215,40 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         ):
             return
         self._recovery_needed = False
-        self._recovery_task = entry.async_create_background_task(
+        self.async_start_background_connection(entry)
+
+    @callback
+    def async_start_background_connection(self, entry: ConfigEntry) -> None:
+        """Start the owned refresh after setup or loss of a runtime link."""
+        task = entry.async_create_background_task(
             self.hass,
             self._async_recover(),
             "LINAK connection recovery",
             eager_start=False,
         )
+        self._recovery_task = task
+        # Completion also covers cancellation before the coroutine starts.
+        task.add_done_callback(self._clear_recovery_task)
+
+    @callback
+    def _clear_recovery_task(self, task: asyncio.Task[None]) -> None:
+        if self._recovery_task is task:
+            self._recovery_task = None
 
     async def _async_recover(self) -> None:
         """Use the coordinator's serialized refresh, never replay a control."""
-        try:
-            if (
-                not self._closed
-                and not self.hass.is_stopping
-                and self.connection_wanted
-                and self.config_entry is not None
-                and self.config_entry.state is ConfigEntryState.LOADED
-                and self.desk is not None
-                and not self.desk.connected
-            ):
-                # The debounced request API may return before a delayed refresh
-                # starts. Own the serialized refresh until it finishes so unload
-                # can cancel and drain the actual connector work.
-                await self.async_refresh()
-        finally:
-            self._recovery_task = None
+        if (
+            not self._closed
+            and not self.hass.is_stopping
+            and self.connection_wanted
+            and self.config_entry is not None
+            and self.config_entry.state is ConfigEntryState.LOADED
+            and (self.desk is None or not self.desk.connected)
+        ):
+            # The debounced request API may return before a delayed refresh
+            # starts. Own the serialized refresh until it finishes so unload
+            # can cancel and drain the actual connector work.
+            await self.async_refresh()
 
     def _validate_control_reference(self, state: DeskState) -> None:
         """A changed calibration can invalidate previously configured bounds."""
@@ -347,10 +364,31 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         return self.desk
 
     @callback
+    def async_repair_title(self) -> None:
+        """Improve generated device metadata while preserving explicit names."""
+        entry = self.config_entry
+        assert entry is not None
+        if CONF_NAME in entry.data:
+            self.name = entry.title
+            return
+        desk = self.desk
+        name = (
+            desk_name(self.address, desk.device_name, desk.device.name)
+            if desk is not None
+            else DEFAULT_NAME
+        )
+        if entry.title.upper() == self.address.upper():
+            self.hass.config_entries.async_update_entry(entry, title=name)
+            self.name = name
+        elif entry.title == DEFAULT_NAME and name != DEFAULT_NAME:
+            self.name = name
+
+    @callback
     def _update_device_identity(self) -> None:
         """Refresh an existing registry entry after reconnect or a released boot."""
         if self.desk is None or self.config_entry is None:
             return
+        self.async_repair_title()
         registry = dr.async_get(self.hass)
         identity = self.desk.identity
         for device in dr.async_entries_for_config_entry(
@@ -358,9 +396,18 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         ):
             if (DOMAIN, self.address) not in device.identifiers:
                 continue
-            if device.model != identity.model or device.sw_version != identity.firmware:
+            model = identity.model or device.model
+            firmware = identity.firmware or device.sw_version
+            if (
+                device.name != self.name
+                or device.model != model
+                or device.sw_version != firmware
+            ):
                 registry.async_update_device(
-                    device.id, model=identity.model, sw_version=identity.firmware
+                    device.id,
+                    name=self.name,
+                    model=model,
+                    sw_version=firmware,
                 )
 
     async def async_set_reminder_profile(self, profile: int) -> None:
@@ -501,12 +548,15 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             key = "stop_failed" if action == "stop" else "movement_failed"
         return HomeAssistantError(translation_domain=DOMAIN, translation_key=key)
 
-    async def async_close(self) -> None:
-        self._closed = True
+    async def _async_cancel_background_connection(self) -> None:
         self._recovery_needed = False
         if (task := self._recovery_task) is not None:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
+
+    async def async_close(self) -> None:
+        self._closed = True
+        await self._async_cancel_background_connection()
         await self.async_shutdown()
         if self.desk is not None:
             self.desk.close_operation_resets()

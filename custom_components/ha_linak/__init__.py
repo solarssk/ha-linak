@@ -6,13 +6,15 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform, CONF_NAME
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.exceptions import ConfigEntryNotReady
 
 from .client import REFRESH_TIMEOUT
 from .const import DOMAIN
 from .coordinator import LinakCoordinator
-from .naming import DEFAULT_NAME, desk_name
+from .naming import DEFAULT_NAME
+from .ownership import has_idasen_conflict
 from .services import register_services
 
 PLATFORMS = [
@@ -61,13 +63,33 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     coordinator = LinakCoordinator(hass, entry)
     entry.runtime_data = coordinator
+    registered = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, coordinator.address), entry.entry_id
+    )
+    connect_in_background = (
+        coordinator.connection_wanted
+        and coordinator.desk is None
+        and registered is not None
+        and not has_idasen_conflict(hass, coordinator.address)
+    )
     try:
-        if coordinator.connection_wanted:
+        if connect_in_background:
+            coordinator.async_start_disconnected()
+        elif coordinator.connection_wanted:
             await _async_first_refresh(coordinator)
         else:
             # A persisted release loads its entities without waiting for the desk.
             await coordinator.async_start_released()
-        _repair_title(hass, entry, coordinator)
+        if connect_in_background:
+            if (
+                registered is not None
+                and registered.name
+                and CONF_NAME not in entry.data
+                and entry.title.upper() in (DEFAULT_NAME, coordinator.address.upper())
+            ):
+                coordinator.name = registered.name
+        else:
+            coordinator.async_repair_title()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:
         await coordinator.async_close()
@@ -77,6 +99,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await coordinator.async_close()
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
+    if connect_in_background:
+        coordinator.async_start_background_connection(entry)
     return True
 
 
@@ -85,32 +109,3 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await entry.runtime_data.async_close()
         return True
     return False
-
-
-def _repair_title(
-    hass: HomeAssistant, entry: ConfigEntry, coordinator: LinakCoordinator
-) -> None:
-    """Improve generated device metadata without guessing ownership of LINAK titles."""
-    if CONF_NAME in entry.data:
-        coordinator.name = entry.title
-        return
-    address = coordinator.address
-    if entry.title.upper() == address.upper():
-        desk = coordinator.desk
-        name = (
-            desk_name(address, desk.device_name, desk.device.name)
-            if desk is not None
-            else DEFAULT_NAME
-        )
-        hass.config_entries.async_update_entry(entry, title=name)
-        coordinator.name = name
-    elif coordinator.desk is None:
-        return
-    else:
-        desk = coordinator.desk
-        name = desk_name(address, desk.device_name, desk.device.name)
-        if entry.title == DEFAULT_NAME and name != DEFAULT_NAME:
-            # Older LINAK titles might have been explicitly chosen. Preserve the
-            # config-entry title, but improve the device's integration-supplied name.
-            # HA's device name_by_user always takes precedence over this metadata.
-            coordinator.name = name

@@ -10,6 +10,7 @@ from homeassistant.helpers.device_registry import (
     DeviceInfo,
     format_mac,
 )
+from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -34,8 +35,10 @@ class LinakEntity(CoordinatorEntity[LinakCoordinator]):
             connections={(CONNECTION_BLUETOOTH, format_mac(coordinator.address))},
             name=coordinator.name,
             manufacturer="LINAK",
-            model=identity.model if identity else None,
-            sw_version=identity.firmware if identity else None,
+            model=identity.model if identity and identity.model else UNDEFINED,
+            sw_version=identity.firmware
+            if identity and identity.firmware
+            else UNDEFINED,
         )
 
 

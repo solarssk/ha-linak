@@ -149,7 +149,8 @@ A loaded entry requests one read-only refresh when its backend unexpectedly disc
 | Boundary | Budget or behavior |
 | --- | --- |
 | Config-entry setup before HA reaches running | No radio work; HA retries on its started event |
-| First connection/read after HA reaches running | 60 seconds, then bounded cleanup and HA-managed setup retry |
+| Registered desk without a wizard session | Load entities first, then run a bounded background refresh. Failures return to normal polling. |
+| First connection/read for an unregistered desk or a wizard handoff | 60 seconds, then bounded cleanup and HA-managed setup retry |
 | Foreground wizard or later runtime read/connection attempt | 60 seconds |
 | Pairing phase | 30 seconds inside the complete attempt |
 | Individual ordinary I/O | 10 seconds, bounded by the outer attempt |
@@ -162,10 +163,11 @@ A loaded entry requests one read-only refresh when its backend unexpectedly disc
 Startup follows this sequence:
 
 1. Before HA is running, raise `ConfigEntryNotReady` without creating a client. Retry on `HOMEASSISTANT_STARTED`; unloading the waiting entry removes that retry.
-2. After startup, allow the connector's 20-second attempts and validation within the shared budget, plus up to 10 seconds of cleanup.
-3. Forward entities only after a successful read. Validate a transferred wizard session without forcing a reconnect; failed attempts use HA's normal retry policy.
+2. For a desk already registered to this entry, load its entities before the first Bluetooth attempt. The connection sensor reports off. Height and movement controls require a validated session. An enabled IKEA ownership conflict still fails setup before any Bluetooth work.
+3. Start one read-only background refresh after the platforms load. Use the same 60-second attempt budget and bounded cleanup as during runtime. A failed attempt returns to normal polling. Unload, shutdown and deliberate release cancel the owned attempt.
+4. On first setup without a registered desk, or when the wizard hands off a validated session, validate the first read before forwarding entities. Reuse the transferred link and let HA retry a failed first setup.
 
-HA's existing Bluetooth discovery flow also schedules an earlier setup retry when it rediscovers an already configured entry in `SETUP_RETRY`. LINAK retains that mechanism instead of registering a second setup-retry manager. Simulated lifecycle tests cover HA starting before the desk, device reappearance, live-session discovery loss and unexpected disconnect recovery. They do not establish unattended recovery after household power loss; physical acceptance must include different HA/adapter/desk startup orders.
+HA's existing Bluetooth discovery flow can accelerate entries still in `SETUP_RETRY`. A loaded entry uses the same coordinator for its initial attempt, polling and recovery. Simulated lifecycle tests cover HA starting before the desk, device reappearance, live-session discovery loss and unexpected disconnect recovery. They do not establish unattended recovery after household power loss.
 
 If Keep connected intent is off, skip the first read and load without waiting for discovery or the desk. Release any wizard session and connect only when the owner turns the switch on. See [deliberate connection ownership](architecture.md#deliberate-connection-ownership).
 

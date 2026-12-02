@@ -66,6 +66,8 @@ Use these controls from the device page, dashboard or an automation:
 
 The slider uses 1 cm steps within your measured range. It updates after a move finishes; **Height** shows the changing position during travel. Wait for a move to finish or press **Stop** before choosing another target. Requests aren't queued.
 
+Bluetooth notifications update height. The integration reads settings on connection, on demand and when an operation requires them.
+
 ### Configuration
 
 - 🔔 **Reminder profile** (`select`): choose Off or Profile 1/2/3, preserving the intervals
@@ -75,7 +77,7 @@ The slider uses 1 cm steps within your measured range. It updates after a move f
 - ↩️ **Profile 1: use standard time** (`button`): optional, disabled by default; set only its sitting time to 55 minutes, not a factory reset
 - 🔌 **Keep connected** (`switch`): release the Bluetooth connection on purpose, then reconnect when needed
 
-**Keep connected** is disabled by default. Enable it in the entity settings to show the switch. Turning the switch off stops polling and reconnecting until you turn it on, including after a restart. During movement, it stops the desk first.
+**Keep connected** is disabled by default. Enable it in the entity settings to show the switch. Turning the switch off stops automatic reconnection until you turn it on, including after a restart. During movement, it stops the desk first.
 
 Choose **Metric** or **Inch** in **Preferred panel units**. This doesn't change units in Home Assistant. The Metric option doesn't let you choose between centimeters and millimeters.
 

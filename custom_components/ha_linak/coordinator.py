@@ -2,7 +2,6 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
 import logging
 from time import monotonic
 
@@ -32,7 +31,6 @@ _LOGGER = logging.getLogger(__name__)
 # Addresses already explained during the current outage. Kept in hass.data because a
 # failed setup builds a new coordinator for every retry.
 _UNREACHABLE_WARNED = "ha_linak_unreachable_warned"
-SETTINGS_REFRESH_INTERVAL = 300
 ADVERTISEMENT_RECOVERY_INTERVAL = 10
 
 
@@ -51,7 +49,6 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             _LOGGER,
             name=entry.title,
             config_entry=entry,
-            update_interval=timedelta(seconds=60),
         )
         self.controls = ControlSettings.from_options(dict(entry.options))
         self.address = entry.data[CONF_ADDRESS]
@@ -179,7 +176,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self._recovery_needed = False
             self._validate_control_reference(self.desk.state)
             if self.last_update_success and self.data is not None:
-                # Notification ticks must not postpone the scheduled reference read.
+                # Publish the updated position without initiating a refresh.
                 self.data = self.desk.state
                 self.async_update_listeners()
             else:
@@ -189,7 +186,10 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             if (
                 not already_failed
                 and self.desk is not None
-                and self.desk.unexpectedly_disconnected
+                and (
+                    self.desk.unexpectedly_disconnected
+                    or self.desk.position_needs_refresh
+                )
             ):
                 self._recovery_needed = True
             self.async_set_update_error(
@@ -355,10 +355,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             )
         desk = await self._async_resolve_desk()
         try:
-            state = await desk.refresh(
-                allow_partial_settings=True,
-                settings_interval=SETTINGS_REFRESH_INTERVAL,
-            )
+            state = await desk.refresh(allow_partial_settings=True)
             await self._discard_if_released(desk)
             self._validate_control_reference(state)
             self._update_device_identity()
@@ -376,7 +373,9 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         """Reuse a live session or resolve current metadata for a new link."""
         # Discovery is needed for a new link, not for reads on a live session.
         # A peripheral may stop advertising while it remains connected.
-        if self.desk is not None and self.desk.connected:
+        if self.desk is not None and (
+            self.desk.connected or self.desk.position_needs_refresh
+        ):
             return self.desk
         device = bluetooth.async_ble_device_from_address(
             self.hass, self.address, connectable=True

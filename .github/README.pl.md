@@ -229,7 +229,7 @@ Po zatwierdzeniu zobaczysz ekran postępu. Poczekaj do **60 sekund** na połącz
 - Znajdziesz czujniki w **Ustawienia → Urządzenia i usługi → LINAK**.
 - Dodaj wysokość biurka do pulpitu za pomocą standardowej karty HA.
 - Podejrzyj wysokości zapisane na panelu. Ich przeglądanie nie porusza biurkiem.
-- Wysokość aktualizuje się przez Bluetooth, a odczyt pozycji i punktu odniesienia jest sprawdzany co **60 sekund**. Zapisane pozycje i przypomnienia odświeżają się co **5 minut**, po ponownym połączeniu lub zmianie punktu odniesienia.
+- Powiadomienia Bluetooth aktualizują wysokość. Ustawienia są odczytywane przy połączeniu, na żądanie oraz gdy wymaga tego operacja.
 - Po błędzie połączenia czujniki stają się niedostępne, a HA ponawia próby, gdy są załadowane.
 
 <details>

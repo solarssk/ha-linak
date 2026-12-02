@@ -90,7 +90,8 @@ async def test_registered_desk_gets_fresh_height_after_offline_start(hass):
         connect.assert_not_called()
 
         lookup.return_value = DEVICE
-        await tick(hass)
+        entry.runtime_data.async_recover_from_advertisement(None, None)
+        await hass.async_block_till_done(wait_background_tasks=True)
         connect.assert_awaited_once()
         assert hass.states.get(CONNECTION).state == "on"
         assert hass.states.get(HEIGHT).state == "82"
@@ -346,7 +347,9 @@ async def test_failed_recovery_does_not_start_a_retry_loop(hass):
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_missing_device_recovers_on_later_poll_without_replaying_controls(hass):
+async def test_missing_device_recovers_on_explicit_refresh_without_replaying_controls(
+    hass,
+):
     fake = MotionBleak()
     entry = await add_entry(hass)
     with radio(fake) as (lookup, connect):
@@ -361,7 +364,7 @@ async def test_missing_device_recovers_on_later_poll_without_replaying_controls(
         replacement = MotionBleak()
         connect.side_effect = replacement.reconnect
         lookup.return_value = DEVICE
-        await tick(hass)
+        await entry.runtime_data.async_refresh()
         assert entry.runtime_data.desk.connected
         assert connect.call_count == 2
         assert motion_writes(replacement) == []

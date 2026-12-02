@@ -77,7 +77,7 @@ Live height requires a validated connection and reference. Optional memories and
 
 Config-entry setup defers radio work until HA reaches running, using HA's started-event retry. An already registered desk loads its platforms disconnected and starts one owned refresh in the background. Later attempts can follow a Bluetooth advertisement or an explicit refresh. An unregistered desk or a wizard handoff still validates its first read during setup, with the 60-second budget plus bounded cleanup.
 
-During an established session, height notifications update position without issuing GATT reads. Setup, reconnect and explicit Home Assistant entity refreshes read the capabilities, reference, position, memories and reminders. Timed-out optional groups keep their five-minute cooldown across requests and reconnects. Movement still reads its conversion reference and selected memory under exclusive ownership.
+During an established session, valid height notifications update position without issuing GATT reads. An invalid height notification marks the last reading stale and requests one read-only refresh on the existing session. Setup, reconnect and explicit Home Assistant entity refreshes also read the capabilities, reference, position, memories and reminders. Timed-out optional groups keep their five-minute cooldown across requests and reconnects. Movement still reads its conversion reference and selected memory under exclusive ownership.
 
 | Freshness term | Meaning in this integration | HA behavior |
 | --- | --- | --- |

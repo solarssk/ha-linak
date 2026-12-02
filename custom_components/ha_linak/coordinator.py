@@ -186,7 +186,10 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             if (
                 not already_failed
                 and self.desk is not None
-                and self.desk.unexpectedly_disconnected
+                and (
+                    self.desk.unexpectedly_disconnected
+                    or self.desk.position_needs_refresh
+                )
             ):
                 self._recovery_needed = True
             self.async_set_update_error(
@@ -370,7 +373,9 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         """Reuse a live session or resolve current metadata for a new link."""
         # Discovery is needed for a new link, not for reads on a live session.
         # A peripheral may stop advertising while it remains connected.
-        if self.desk is not None and self.desk.connected:
+        if self.desk is not None and (
+            self.desk.connected or self.desk.position_needs_refresh
+        ):
             return self.desk
         device = bluetooth.async_ble_device_from_address(
             self.hass, self.address, connectable=True

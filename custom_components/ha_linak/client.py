@@ -307,6 +307,19 @@ class DeskClient:
         return self.client is not None and self.client.is_connected and self._ready
 
     @property
+    def position_needs_refresh(self) -> bool:
+        """A validated session can reread position after an invalid notification."""
+        return (
+            self.protocol_validated
+            and not self._ready
+            and not self._released
+            and not self._closing
+            and not self._link_lost
+            and self.client is not None
+            and self.client.is_connected
+        )
+
+    @property
     def unexpectedly_disconnected(self) -> bool:
         """A backend drop, rather than a session deliberately closed by this client."""
         return self._link_lost and not self._closing
@@ -813,7 +826,7 @@ class DeskClient:
         required_only: bool = False,
         excluded: set[str] | None = None,
     ) -> DeskState:
-        if self.client is None or not self.client.is_connected or not self._ready:
+        if not (self.connected or self.position_needs_refresh):
             await self._connect()
         assert self.client is not None
         self._set_stage("extended_reads")

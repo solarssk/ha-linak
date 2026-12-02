@@ -4,6 +4,7 @@ from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
@@ -138,6 +139,35 @@ async def test_height_notifications_replace_periodic_gatt_reads(hass):
     await hass.config_entries.async_unload(entry.entry_id)
 
 
+@pytest.mark.parametrize("payload", ["ffff0000", "00"])
+async def test_invalid_height_triggers_one_read_without_reconnecting(hass, payload):
+    entry, fake = await setup_entry(hass, OPTIONS)
+    height_id = "sensor.desk_height"
+    with (
+        patch.object(
+            fake, "read_gatt_char", AsyncMock(wraps=fake.read_gatt_char)
+        ) as read,
+        patch(
+            "custom_components.ha_linak.coordinator.bluetooth.async_ble_device_from_address",
+            return_value=None,
+        ) as lookup,
+        patch("custom_components.ha_linak.client.establish_connection") as connect,
+    ):
+        fake.position = 1000
+        for _ in range(2):
+            fake.callbacks[HEIGHT_UUID](None, bytearray.fromhex(payload))
+        assert hass.states.get(height_id).attributes["stale"] is True
+        assert hass.states.get("number.desk_target_height").state == "unavailable"
+        await hass.async_block_till_done(wait_background_tasks=True)
+        read.assert_awaited_once_with(HEIGHT_UUID)
+        lookup.assert_not_called()
+        connect.assert_not_called()
+        assert hass.states.get(height_id).state == "78"
+        assert hass.states.get(height_id).attributes["stale"] is False
+        assert hass.states.get("number.desk_target_height").state != "unavailable"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize("command", [0x80, 0x81])
 async def test_changed_reference_or_capabilities_forces_settings_read(command):
     class ChangedReference(GroupReplies):
@@ -174,8 +204,6 @@ async def test_changed_reference_or_capabilities_forces_settings_read(command):
 async def test_notification_can_restore_coordinator_after_error_or_missing_data(
     hass, missing_data
 ):
-    from homeassistant.helpers.update_coordinator import UpdateFailed
-
     entry, _ = await setup_entry(hass, OPTIONS)
     coordinator = entry.runtime_data
     if missing_data:

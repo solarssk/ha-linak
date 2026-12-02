@@ -222,6 +222,7 @@ class DeskClient:
             "memories": SettingsHealth(),
             "reminders": SettingsHealth(),
         }
+        self.settings_at_disconnect: frozenset[str] | None = None
         self.client: BleakClient | None = None
         self._lock = asyncio.Lock()
         self._operation: asyncio.Task[Any] | None = None
@@ -329,14 +330,16 @@ class DeskClient:
             return
         self._close_in_background(client)
         self._ready = False
-        for health in self.settings_health.values():
-            health.valid = False
         if not self._closing:
+            self.settings_at_disconnect = frozenset(
+                group for group, health in self.settings_health.items() if health.valid
+            )
             _LOGGER.debug(
                 "BLE link lost during %s after %.3fs",
                 self.stage,
                 monotonic() - self._stage_at,
             )
+        self._invalidate_settings()
         self._link_lost = True
         if self._operation is not None:
             self._operation.cancel()
@@ -740,6 +743,7 @@ class DeskClient:
         await self.disconnect()
         self._closing = False
         self._link_lost = False
+        self.settings_at_disconnect = None
         self._generation += 1
         self.protocol_validated = False
         generation = self._generation

@@ -68,7 +68,7 @@ Live height requires a validated connection and reference. Optional memories and
 
 | State | Source | On disconnect | Persistence |
 | --- | --- | --- | --- |
-| Position and speed word | Height reads and notifications | Ordinary readings become unavailable | No target or motion replay |
+| Position and speed word | Height reads and notifications | Height retains the last valid measurement with `stale: true` during unexpected link loss. Controls still require a live link. | Cached height is held in memory until reload or restart. No target or motion replay. |
 | Offset | Required serialized reference read | Dependent readings become unavailable with the link | No assumed reference from a previous generation |
 | Memories and reminders | Serialized optional groups with validity and last-success age | Cached objects remain only in memory; their entities report unavailable when the group or link is invalid | No durable snapshot or stale-as-live values |
 | Measured command bounds | HA options | Retained for later validation | Stored in the config entry; do not program firmware limits |

@@ -2,6 +2,8 @@
 
 import asyncio
 
+from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth.match import BluetoothCallbackMatcher
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform, CONF_NAME
 from homeassistant.core import CoreState, HomeAssistant
@@ -91,6 +93,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         else:
             coordinator.async_repair_title()
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        entry.async_on_unload(
+            bluetooth.async_register_callback(
+                hass,
+                coordinator.async_recover_from_advertisement,
+                BluetoothCallbackMatcher(address=coordinator.address, connectable=True),
+                bluetooth.BluetoothScanningMode.PASSIVE,
+            )
+        )
     except BaseException:
         await coordinator.async_close()
         raise

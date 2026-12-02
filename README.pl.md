@@ -46,7 +46,7 @@ Integracja działa przez Bluetooth bezpośrednio na urządzeniu z Home Assistant
 
 Sprawdzaj odczyty biurka:
 
-- 📏 **Wysokość** (`sensor`): aktualna wysokość blatu w centymetrach
+- 📏 **Wysokość** (`sensor`): zmierzona wysokość blatu w centymetrach. Przy chwilowej utracie Bluetooth czujnik zachowuje ostatni odczyt z atrybutem `stale: true`.
 - 🔖 **Zapisana wysokość 1–4** (`sensor`): wysokości zapisane na panelu, z osobnym czujnikiem dla każdej dostępnej pozycji
 - 🔔 **Aktywny profil przypomnień** (`sensor`): wybrany profil
 - ⏱️ **Profil 1–3: czas siedzenia** i **czas stania** (`sensor`): czasy ustawione na panelu

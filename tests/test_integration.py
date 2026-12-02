@@ -139,9 +139,14 @@ async def test_setup_reads_centimeters_and_unload_disconnects(hass):
         entry.runtime_data._changed()
         await hass.async_block_till_done()
         sensors = hass.states.async_all("sensor")
-        operation = [s for s in sensors if s.entity_id.endswith("_operation")]
-        assert [s.state for s in operation] == ["idle"]
-        assert all(s.state == "unavailable" for s in sensors if s not in operation)
+        height = hass.states.get("sensor.test_desk_height")
+        operation = hass.states.get("sensor.test_desk_operation")
+        assert height.state == "82"
+        assert height.attributes["stale"] is True
+        assert operation.state == "idle"
+        assert all(
+            s.state == "unavailable" for s in sensors if s not in (height, operation)
+        )
         fake.is_connected = True
         await entry.runtime_data.async_refresh()
         await hass.async_block_till_done()

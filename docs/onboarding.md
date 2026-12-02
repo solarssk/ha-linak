@@ -144,7 +144,7 @@ All connection retries and validation share **one 60-second refresh deadline**, 
 
 HA reevaluates paths using current adapter metadata, previous failures and available slots. LINAK keeps the installed connector's retry policy: a stronger local path can fail twice before HA prefers a working proxy. One progress task owns the attempt; revisiting a step does not start a second connection.
 
-A loaded entry requests one read-only refresh when its backend unexpectedly disconnects, after any control cleanup finishes. It does not wait for the next periodic poll. A failed attempt returns to the normal refresh schedule. A healthy session does not need a current discovery record to keep reading; new connections still resolve current HA Bluetooth metadata. Deliberate release, unload and shutdown suppress recovery, and movement is never replayed.
+A loaded entry requests one read-only refresh when its backend unexpectedly disconnects, after any control cleanup finishes. It can also request a refresh when HA detects a connectable advertisement from the disconnected desk. The passive subscription uses existing HA scans, and starts at most one advertisement-triggered refresh every ten seconds. Periodic polling remains a fallback. A healthy session can keep reading without a current discovery record. Deliberate release, unload and shutdown suppress recovery, and movement is never replayed.
 
 | Boundary | Budget or behavior |
 | --- | --- |

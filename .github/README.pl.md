@@ -114,7 +114,7 @@ Typ encji to domena Home Assistanta, np. `sensor` albo `button`. Nagłówki niż
   </tbody>
 </table>
 
-- **Wysokość** jest głównym czujnikiem pomiarowym.
+- **Wysokość** jest głównym czujnikiem pomiarowym. Przy chwilowej utracie Bluetooth zachowuje ostatni odczyt z atrybutem `stale: true`.
 - Zapisane pozycje i profile przypomnień są zwykłymi czujnikami biurka, bez kategorii Diagnostyka.
 - Czasy przypomnień to ustawione wartości, nie licznik spędzonego czasu.
 - Czujniki nie sterują ruchem ani nie zmieniają ustawień.

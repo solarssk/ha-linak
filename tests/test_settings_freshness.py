@@ -104,11 +104,37 @@ async def test_bad_optional_group_does_not_hide_height_or_other_group(
         assert desk.state.memories == old_memories
     else:
         assert desk.state.reminders == old_reminders
-    # A later validated reply restores only the affected group's validity.
-    fake.corrupt = None
+    unaffected_suffix = (
+        "_active_reminder_profile" if group == "memories" else "_stored_height_1"
+    )
+    unaffected = next(
+        s
+        for s in hass.states.async_all("sensor")
+        if s.entity_id.endswith(unaffected_suffix)
+    )
     with patch(
         "custom_components.ha_linak.coordinator.bluetooth.async_ble_device_from_address",
-        return_value=desk.device,
+        return_value=None,
+    ):
+        fake.is_connected = False
+        desk._disconnected(fake)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get(affected.entity_id).state == "unavailable"
+    cached = hass.states.get(unaffected.entity_id)
+    assert cached.state == unaffected.state
+    assert cached.attributes["stale"] is True
+
+    # A later validated reply restores only the affected group's validity.
+    fake.corrupt = None
+    with (
+        patch(
+            "custom_components.ha_linak.coordinator.bluetooth.async_ble_device_from_address",
+            return_value=desk.device,
+        ),
+        patch(
+            "custom_components.ha_linak.client.establish_connection",
+            side_effect=fake.reconnect,
+        ),
     ):
         await coordinator.async_refresh()
     assert desk.settings_health[group].valid

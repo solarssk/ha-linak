@@ -74,17 +74,20 @@ class LinakSensor(LinakEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
-        live = super().available
-        if self.key == "height" or (
-            not live and self.coordinator.retain_disconnected_readings
-        ):
+        if self.key == "height":
             return self.coordinator.connection_wanted and self.native_value is not None
-        if not live:
-            return False
+        group = "memories" if self.key.startswith("memory_") else "reminders"
+        if not super().available:
+            groups = self.coordinator.disconnected_reading_groups
+            return (
+                groups is not None
+                and (self.key == "offset" or group in groups)
+                and self.coordinator.connection_wanted
+                and self.native_value is not None
+            )
         if self.key == "offset":
             return True
         desk = self.coordinator.desk
-        group = "memories" if self.key.startswith("memory_") else "reminders"
         return desk is not None and desk.settings_health[group].valid
 
     @property

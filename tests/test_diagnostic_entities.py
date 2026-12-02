@@ -30,7 +30,7 @@ async def test_offline_sensor_has_no_value_without_a_cached_reading(hass, data):
     coordinator = LinakCoordinator(hass, entry)
     coordinator.data = data
     coordinator.last_update_success = False
-    coordinator.retain_disconnected_readings = True
+    coordinator.disconnected_reading_groups = frozenset({"memories"})
     sensor = LinakSensor(coordinator, "memory_1")
 
     assert sensor.native_value is None

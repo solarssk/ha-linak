@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 import logging
+from time import monotonic
 
 from bleak.exc import BleakError
 from bleak.backends.device import BLEDevice
@@ -32,6 +33,7 @@ _LOGGER = logging.getLogger(__name__)
 # failed setup builds a new coordinator for every retry.
 _UNREACHABLE_WARNED = "ha_linak_unreachable_warned"
 SETTINGS_REFRESH_INTERVAL = 300
+ADVERTISEMENT_RECOVERY_INTERVAL = 10
 
 
 def _failure_reason(error: Exception) -> str:
@@ -57,6 +59,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self._closed = False
         self._recovery_needed = False
         self._recovery_task: asyncio.Task[None] | None = None
+        self._next_advertisement_recovery = 0.0
         self.desk = take_session(hass, self.address)
         if self.desk is not None:
             self.desk.changed = self._changed
@@ -215,6 +218,32 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         ):
             return
         self._recovery_needed = False
+        self.async_start_background_connection(entry)
+
+    @callback
+    def async_recover_from_advertisement(
+        self,
+        _service_info: bluetooth.BluetoothServiceInfoBleak,
+        _change: bluetooth.BluetoothChange,
+    ) -> None:
+        """Recover when HA detects the desk while its link is down."""
+        entry = self.config_entry
+        now = monotonic()
+        if (
+            self._closed
+            or self.hass.is_stopping
+            or self._recovery_task is not None
+            or entry is None
+            or entry.state is not ConfigEntryState.LOADED
+            or not self.connection_wanted
+            or (
+                self.desk is not None
+                and (self.desk.connected or self.desk.control_busy)
+            )
+            or now < self._next_advertisement_recovery
+        ):
+            return
+        self._next_advertisement_recovery = now + ADVERTISEMENT_RECOVERY_INTERVAL
         self.async_start_background_connection(entry)
 
     @callback

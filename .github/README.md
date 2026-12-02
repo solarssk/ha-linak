@@ -114,7 +114,7 @@ Entity type is the Home Assistant domain, such as `sensor` or `button`. The sect
   </tbody>
 </table>
 
-- **Height** is the main measurement sensor.
+- **Height** is the main measurement sensor. During a temporary Bluetooth interruption it keeps the last reading with `stale: true`.
 - Stored heights and reminder profiles are regular desk sensors, without the Diagnostic category.
 - Reminder durations are configured values, not elapsed-time counters.
 - Sensors do not move the desk or change its settings.

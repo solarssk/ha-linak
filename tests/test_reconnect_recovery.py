@@ -3,6 +3,7 @@
 import asyncio
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState, SOURCE_BLUETOOTH
@@ -135,6 +136,49 @@ async def test_link_loss_requests_recovery_without_waiting_for_poll(hass):
         assert hass.states.get(CONNECTION).state == "on"
         assert motion_writes(fake) == []
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_advertisement_recovers_disconnected_desk_with_stale_height(hass):
+    """A detected desk can recover immediately after a failed link recovery."""
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    with (
+        radio(fake) as (lookup, connect),
+        patch(
+            "custom_components.ha_linak.bluetooth.async_register_callback"
+        ) as register,
+    ):
+        await start(hass, entry)
+        callback = register.call_args.args[1]
+        assert register.call_args.args[2] == {"address": ADDRESS, "connectable": True}
+        callback(None, None)
+        connect.assert_awaited_once()
+
+        lookup.return_value = None
+        fake.is_connected = False
+        entry.runtime_data.desk._disconnected(fake)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        height = hass.states.get(HEIGHT)
+        assert height.state == "82"
+        assert height.attributes["stale"] is True
+        assert hass.states.get(CONNECTION).state == "off"
+        assert hass.states.get("number.desk_target_height").state == "unavailable"
+
+        lookup.return_value = DEVICE
+        callback(None, None)
+        callback(None, None)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert connect.await_count == 2
+        assert hass.states.get(HEIGHT).attributes["stale"] is False
+        assert hass.states.get(CONNECTION).state == "on"
+        assert motion_writes(fake) == []
+
+        await entry.runtime_data.async_set_connection_wanted(False)
+        callback(None, None)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert connect.await_count == 2
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        register.return_value.assert_called_once()
 
 
 async def test_release_cancels_a_queued_recovery(hass):
@@ -312,7 +356,8 @@ async def test_missing_device_recovers_on_later_poll_without_replaying_controls(
         entry.runtime_data.desk._disconnected(fake)
         await hass.async_block_till_done(wait_background_tasks=True)
         assert connect.call_count == 1
-        assert hass.states.get(HEIGHT).state == "unavailable"
+        assert hass.states.get(HEIGHT).state == "82"
+        assert hass.states.get(HEIGHT).attributes["stale"] is True
         replacement = MotionBleak()
         connect.side_effect = replacement.reconnect
         lookup.return_value = DEVICE

@@ -1041,7 +1041,7 @@ async def test_link_loss_during_travel_is_reported_at_once_and_stays_visible(has
     state = hass.states.get(OPERATION_ID)
     assert (state.state, state.attributes["reason"]) == ("failed", "link_lost")
     assert journal.phases[0] == "preparing"
-    assert hass.states.get("sensor.desk_height").state == "unavailable"
+    assert hass.states.get("sensor.desk_height").attributes["stale"] is True
     assert hass.states.get("binary_sensor.desk_connection").state == "off"
     await hass.config_entries.async_unload(entry.entry_id)
 

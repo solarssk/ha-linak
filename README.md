@@ -46,7 +46,7 @@ The integration runs directly on your Home Assistant host over Bluetooth. You do
 
 View these desk readings:
 
-- 📏 **Height** (`sensor`): current desktop height in centimeters
+- 📏 **Height** (`sensor`): measured desktop height in centimeters. A temporary Bluetooth interruption keeps the last reading with `stale: true`.
 - 🔖 **Stored height 1–4** (`sensor`): heights saved on the panel, with one sensor per available slot
 - 🔔 **Active reminder profile** (`sensor`): the selected reminder profile
 - ⏱️ **Profile 1–3 sitting time** and **standing time** (`sensor`): the durations configured on the panel

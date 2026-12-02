@@ -186,10 +186,6 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 self.async_set_updated_data(self.desk.state)
         else:
             already_failed = not self.last_update_success
-            if not already_failed:
-                self.retain_disconnected_readings = (
-                    self.desk is not None and self.desk.unexpectedly_disconnected
-                )
             if (
                 not already_failed
                 and self.desk is not None
@@ -199,6 +195,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 )
             ):
                 self._recovery_needed = True
+                self.retain_disconnected_readings = self.desk.unexpectedly_disconnected
             self.async_set_update_error(
                 UpdateFailed("Desk disconnected or invalid position")
             )

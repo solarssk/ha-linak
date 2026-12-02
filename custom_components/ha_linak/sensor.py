@@ -74,11 +74,12 @@ class LinakSensor(LinakEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
+        live = super().available
         if self.key == "height" or (
-            not super().available and self.coordinator.retain_disconnected_readings
+            not live and self.coordinator.retain_disconnected_readings
         ):
             return self.coordinator.connection_wanted and self.native_value is not None
-        if not super().available:
+        if not live:
             return False
         if self.key == "offset":
             return True

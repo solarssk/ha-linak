@@ -119,7 +119,7 @@ async def test_setup_reads_centimeters_and_unload_disconnects(hass):
         patch(
             "custom_components.ha_linak.coordinator.bluetooth.async_ble_device_from_address",
             return_value=DEVICE,
-        ),
+        ) as lookup,
         patch(
             "custom_components.ha_linak.client.establish_connection",
             side_effect=connect,
@@ -135,22 +135,27 @@ async def test_setup_reads_centimeters_and_unload_disconnects(hass):
             for s in states
         )
         assert not hass.states.async_all("cover")
+        lookup.return_value = None
         fake.is_connected = False
-        entry.runtime_data._changed()
-        await hass.async_block_till_done()
-        sensors = hass.states.async_all("sensor")
-        height = hass.states.get("sensor.test_desk_height")
-        operation = hass.states.get("sensor.test_desk_operation")
-        assert height.state == "82"
-        assert height.attributes["stale"] is True
-        assert operation.state == "idle"
-        assert all(
-            s.state == "unavailable" for s in sensors if s not in (height, operation)
-        )
-        fake.is_connected = True
+        entry.runtime_data.desk._disconnected(fake)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        for state in states:
+            offline = hass.states.get(state.entity_id)
+            if "stale" in state.attributes and state.state not in (
+                "unknown",
+                "unavailable",
+            ):
+                assert offline.state == state.state
+                assert offline.attributes["stale"] is True
+            elif state.entity_id.endswith("_operation"):
+                assert offline.state == "idle"
+            else:
+                assert offline.state == "unavailable"
+        lookup.return_value = DEVICE
         await entry.runtime_data.async_refresh()
         await hass.async_block_till_done()
         assert entry.runtime_data.last_update_success
+        assert not hass.states.get("sensor.test_desk_height").attributes["stale"]
         assert await hass.config_entries.async_unload(entry.entry_id)
         assert not fake.is_connected
 

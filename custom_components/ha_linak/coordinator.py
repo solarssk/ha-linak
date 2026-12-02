@@ -54,6 +54,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.address = entry.data[CONF_ADDRESS]
         self._ownership = asyncio.Lock()
         self._closed = False
+        self.retain_disconnected_readings = False
         self._recovery_needed = False
         self._recovery_task: asyncio.Task[None] | None = None
         self._next_advertisement_recovery = 0.0
@@ -71,6 +72,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def _show_released(self) -> None:
         """Present a deliberate release without logging it as a fault."""
+        self.retain_disconnected_readings = False
         self.last_exception = UpdateFailed(
             translation_domain=DOMAIN, translation_key="connection_released"
         )
@@ -173,6 +175,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def _changed(self) -> None:
         if self.desk is not None and self.desk.connected:
+            self.retain_disconnected_readings = False
             self._recovery_needed = False
             self._validate_control_reference(self.desk.state)
             if self.last_update_success and self.data is not None:
@@ -183,6 +186,10 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 self.async_set_updated_data(self.desk.state)
         else:
             already_failed = not self.last_update_success
+            if not already_failed:
+                self.retain_disconnected_readings = (
+                    self.desk is not None and self.desk.unexpectedly_disconnected
+                )
             if (
                 not already_failed
                 and self.desk is not None
@@ -357,6 +364,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         try:
             state = await desk.refresh(allow_partial_settings=True)
             await self._discard_if_released(desk)
+            self.retain_disconnected_readings = False
             self._validate_control_reference(state)
             self._update_device_identity()
             self.hass.data.get(_UNREACHABLE_WARNED, set()).discard(self.address)

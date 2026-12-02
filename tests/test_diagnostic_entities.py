@@ -11,15 +11,30 @@ from homeassistant.helpers import entity_registry as er, device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.ha_linak.const import DOMAIN
+from custom_components.ha_linak.client import DeskState
 from custom_components.ha_linak.coordinator import LinakCoordinator
 from custom_components.ha_linak.binary_sensor import LinakConnectionSensor
 from custom_components.ha_linak.diagnostics import async_get_config_entry_diagnostics
 from custom_components.ha_linak.sensor import (
     LinakDiagnosticSensor,
     LinakOperationSensor,
+    LinakSensor,
 )
 from test_client import FakeBleak
 from test_integration import ADDRESS, DEVICE
+
+
+@pytest.mark.parametrize("data", [None, DeskState()])
+async def test_offline_sensor_has_no_value_without_a_cached_reading(hass, data):
+    entry = MockConfigEntry(domain=DOMAIN, data={CONF_ADDRESS: ADDRESS})
+    coordinator = LinakCoordinator(hass, entry)
+    coordinator.data = data
+    coordinator.last_update_success = False
+    coordinator.disconnected_reading_groups = frozenset({"memories"})
+    sensor = LinakSensor(coordinator, "memory_1")
+
+    assert sensor.native_value is None
+    assert not sensor.available
 
 
 async def test_categories_registry_identity_and_optional_diagnostics(hass):

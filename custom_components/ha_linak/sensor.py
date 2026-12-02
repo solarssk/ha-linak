@@ -75,31 +75,32 @@ class LinakSensor(LinakEntity, SensorEntity):
     @property
     def available(self) -> bool:
         if self.key == "height":
-            state = self.coordinator.data
-            return (
-                self.coordinator.connection_wanted
-                and state is not None
-                and state.height_cm is not None
-            )
+            return self.coordinator.connection_wanted and self.native_value is not None
+        group = "memories" if self.key.startswith("memory_") else "reminders"
         if not super().available:
-            return False
+            groups = self.coordinator.disconnected_reading_groups
+            return (
+                groups is not None
+                and (self.key == "offset" or group in groups)
+                and self.coordinator.connection_wanted
+                and self.native_value is not None
+            )
         if self.key == "offset":
             return True
         desk = self.coordinator.desk
-        group = "memories" if self.key.startswith("memory_") else "reminders"
         return desk is not None and desk.settings_health[group].valid
 
     @property
-    def extra_state_attributes(self) -> dict[str, bool] | None:
-        if self.key == "height":
-            return {"stale": not self.coordinator.last_update_success}
-        return None
+    def extra_state_attributes(self) -> dict[str, bool]:
+        return {"stale": not self.coordinator.last_update_success}
 
     @property
     def native_value(self):
         state = self.coordinator.data
+        if state is None:
+            return None
         if self.key == "height":
-            return whole_centimeters(state.height_cm) if state is not None else None
+            return whole_centimeters(state.height_cm)
         if self.key == "offset":
             return (
                 whole_centimeters(state.offset_raw / 100)

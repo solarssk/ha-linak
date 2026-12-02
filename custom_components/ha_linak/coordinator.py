@@ -54,6 +54,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.address = entry.data[CONF_ADDRESS]
         self._ownership = asyncio.Lock()
         self._closed = False
+        self.disconnected_reading_groups: frozenset[str] | None = None
         self._recovery_needed = False
         self._recovery_task: asyncio.Task[None] | None = None
         self._next_advertisement_recovery = 0.0
@@ -71,6 +72,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def _show_released(self) -> None:
         """Present a deliberate release without logging it as a fault."""
+        self.disconnected_reading_groups = None
         self.last_exception = UpdateFailed(
             translation_domain=DOMAIN, translation_key="connection_released"
         )
@@ -173,6 +175,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def _changed(self) -> None:
         if self.desk is not None and self.desk.connected:
+            self.disconnected_reading_groups = None
             self._recovery_needed = False
             self._validate_control_reference(self.desk.state)
             if self.last_update_success and self.data is not None:
@@ -192,6 +195,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 )
             ):
                 self._recovery_needed = True
+                self.disconnected_reading_groups = self.desk.settings_at_disconnect
             self.async_set_update_error(
                 UpdateFailed("Desk disconnected or invalid position")
             )
@@ -357,6 +361,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         try:
             state = await desk.refresh(allow_partial_settings=True)
             await self._discard_if_released(desk)
+            self.disconnected_reading_groups = None
             self._validate_control_reference(state)
             self._update_device_identity()
             self.hass.data.get(_UNREACHABLE_WARNED, set()).discard(self.address)

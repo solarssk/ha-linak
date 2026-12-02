@@ -66,7 +66,7 @@ Use these controls from the device page, dashboard or an automation:
 
 The slider uses 1 cm steps within your measured range. It updates after a move finishes; **Height** shows the changing position during travel. Wait for a move to finish or press **Stop** before choosing another target. Requests aren't queued.
 
-Bluetooth notifications update height. The integration reads settings on connection, on demand and when an operation requires them.
+Bluetooth notifications update height. The integration reads settings on connection, on demand and when an operation requires them. During a temporary disconnect, read-only sensors keep their last values with `stale: true`.
 
 ### Configuration
 

@@ -69,8 +69,8 @@ Live height requires a validated connection and reference. Optional memories and
 | State | Source | On disconnect | Persistence |
 | --- | --- | --- | --- |
 | Position and speed word | Height reads and notifications | Height retains the last valid measurement with `stale: true` during unexpected link loss. Controls still require a live link. | Cached height is held in memory until reload or restart. No target or motion replay. |
-| Offset | Required serialized reference read | Dependent readings become unavailable with the link | No assumed reference from a previous generation |
-| Memories and reminders | Serialized optional groups with validity and last-success age | Cached objects remain only in memory; their entities report unavailable when the group or link is invalid | No durable snapshot or stale-as-live values |
+| Offset | Required serialized reference read | Last read value stays visible with `stale: true` | Controls validate a fresh reference on the live session |
+| Memories and reminders | Serialized optional groups with validity and last-success age | Sensors for groups still valid at disconnect retain their last values with `stale: true`; writes require a live link | Cached readings are held in memory until reload or restart |
 | Measured command bounds | HA options | Retained for later validation | Stored in the config entry; do not program firmware limits |
 | Explicit HA name | HA entry and device registry | Retained | Stored independently of discovery metadata |
 | RSSI | HA connectable advertisement cache | Can remain available independently of the session | No extra GATT request |
@@ -85,7 +85,7 @@ During an established session, valid height notifications update position withou
 | Valid live height | Position from this ready session plus its validated reference | Notifications publish height against the validated session reference |
 | Valid last-read setting | A successfully decoded group in this ready session | Displayed until a requested refresh, reference change or disconnect; age is time since the group read, not since any notification |
 | Invalid group | A matching reply failed decoding, an optional query timed out or calibration invalidated cached settings | That group's entities are unavailable; another group's valid read can remain available |
-| Lost or ambiguous session | Disconnect, timeout, invalid reference or other transport failure | Height keeps its last value with `stale: true`; controls require a valid session |
+| Lost or ambiguous session | Disconnect, timeout, invalid reference or other transport failure | Read-only desk sensors preserve their last values with `stale: true`; controls require a valid session |
 
 The five-minute cooldown limits retries of an optional group after a timeout. It does not schedule an automatic refresh. An explicit refresh yields while control owns the client. The number entity holds its last settled height during travel while the measurement sensor stays live. All timeouts invalidate the transport generation. An optional-query timeout can recover within the same 60-second refresh deadline by reconnecting with that group excluded, with at most two extra connections. Required-data, barrier, authentication, link and recovery failures still fail the refresh.
 

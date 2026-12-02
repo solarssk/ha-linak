@@ -4,8 +4,9 @@
 
 ### 🐛 Fixes
 
-- Load the entities of a registered desk before Bluetooth connects. The connection sensor reports disconnected while the first attempt runs in the background. Height and controls require a fresh read.
+- Load the entities of a registered desk before Bluetooth connects. The connection sensor reports disconnected while the first attempt runs in the background. Controls require a fresh read.
 - Preserve the desk's last known model and firmware during offline startup, and keep immediate recovery available after cancelling a queued connection attempt.
+- Try reconnecting when Home Assistant receives a connectable Bluetooth advertisement from a disconnected desk. Keep displaying the last measured height during a temporary link loss and mark it with the `stale` attribute.
 
 ## 0.2.0-beta.1
 

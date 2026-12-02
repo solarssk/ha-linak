@@ -74,19 +74,32 @@ class LinakSensor(LinakEntity, SensorEntity):
 
     @property
     def available(self) -> bool:
+        if self.key == "height":
+            state = self.coordinator.data
+            return (
+                self.coordinator.connection_wanted
+                and state is not None
+                and state.height_cm is not None
+            )
         if not super().available:
             return False
-        if self.key in ("height", "offset"):
+        if self.key == "offset":
             return True
         desk = self.coordinator.desk
         group = "memories" if self.key.startswith("memory_") else "reminders"
         return desk is not None and desk.settings_health[group].valid
 
     @property
+    def extra_state_attributes(self) -> dict[str, bool] | None:
+        if self.key == "height":
+            return {"stale": not self.coordinator.last_update_success}
+        return None
+
+    @property
     def native_value(self):
         state = self.coordinator.data
         if self.key == "height":
-            return whole_centimeters(state.height_cm)
+            return whole_centimeters(state.height_cm) if state is not None else None
         if self.key == "offset":
             return (
                 whole_centimeters(state.offset_raw / 100)

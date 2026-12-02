@@ -150,7 +150,7 @@ async def test_categories_registry_identity_and_optional_diagnostics(hass):
         entry.runtime_data._changed()
         await hass.async_block_till_done()
         assert hass.states.get(connected_id).state == "off"
-        assert hass.states.get(by_key["height"].entity_id).state == "unavailable"
+        assert hass.states.get(by_key["height"].entity_id).attributes["stale"] is True
         assert hass.states.get(by_key["operation"].entity_id).state == "idle"
         assert hass.states.get(signal.entity_id).state == "-65"
         assert hass.states.get(backend.entity_id).state == "unavailable"

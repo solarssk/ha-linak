@@ -644,7 +644,8 @@ async def test_a_failed_reconnect_keeps_the_intent_and_a_later_poll_recovers(has
         assert entry.data[CONF_KEEP_CONNECTED] is True
         assert hass.states.get(SWITCH).state == "on"
         assert hass.states.get(CONNECTION).state == "off"
-        assert hass.states.get(HEIGHT).state == "unavailable"
+        assert hass.states.get(HEIGHT).state == "82"
+        assert hass.states.get(HEIGHT).attributes["stale"] is True
         connect.side_effect = fake.reconnect
         await tick(hass, 61)
         assert hass.states.get(CONNECTION).state == "on"

@@ -66,6 +66,8 @@ Korzystaj ze sterowania na stronie urządzenia, pulpicie lub w automatyzacji:
 
 Suwak działa co 1 cm w zmierzonym zakresie. Aktualizuje się po zakończeniu jazdy, a **Wysokość** pokazuje ruch na bieżąco. Przed wybraniem kolejnego celu poczekaj na zakończenie ruchu albo naciśnij **Stop**. Polecenia nie trafiają do kolejki.
 
+Powiadomienia Bluetooth aktualizują wysokość. Ustawienia są odczytywane przy połączeniu, na żądanie oraz gdy wymaga tego operacja.
+
 ### Konfiguracja
 
 - 🔔 **Profil przypomnień** (`select`): wybierz Wyłączone lub Profil 1/2/3, zachowując czasy

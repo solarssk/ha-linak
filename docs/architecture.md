@@ -27,7 +27,7 @@ flowchart TD
 | --- | --- | --- |
 | `config_flow.py` | Discovery, setup, explicit preparation and configuration | No movement during setup; HA naming does not rename the panel |
 | `setup_session.py` | One-time transfer from setup to runtime | Transfer stays in memory and expires if unconsumed |
-| `coordinator.py` | Shared state, availability, polling and HA action errors | Uses the existing client; does not resume old targets |
+| `coordinator.py` | Shared state, availability, refresh and HA action errors | Uses the existing client; does not resume old targets |
 | `client.py` | Connection, pairing, subscriptions, serialized queries and exclusive operations | Discards ambiguous sessions rather than assigning uncertain replies |
 | `protocol.py` | Frame validation and decoding | No Bluetooth I/O or setting policy |
 | `calibration.py` | Measurement proposal and offset encoding | No transport or unrestricted setting-write API |
@@ -75,19 +75,19 @@ Live height requires a validated connection and reference. Optional memories and
 | Explicit HA name | HA entry and device registry | Retained | Stored independently of discovery metadata |
 | RSSI | HA connectable advertisement cache | Can remain available independently of the session | No extra GATT request |
 
-Config-entry setup defers radio work until HA reaches running, using HA's started-event retry. An already registered desk loads its platforms disconnected and starts one owned refresh in the background. The normal coordinator schedule handles later attempts. An unregistered desk or a wizard handoff still validates its first read during setup, with the 60-second budget plus bounded cleanup.
+Config-entry setup defers radio work until HA reaches running, using HA's started-event retry. An already registered desk loads its platforms disconnected and starts one owned refresh in the background. Later attempts can follow a Bluetooth advertisement or an explicit refresh. An unregistered desk or a wizard handoff still validates its first read during setup, with the 60-second budget plus bounded cleanup.
 
-The normal runtime check reads capabilities, offset and position every 60 seconds. Height notifications update position between these checks without resetting the polling deadline; identical samples are not republished. Memories and reminders have independent five-minute due checks based on each group's last successful monotonic timestamp. A skipped read preserves both its last value and timestamp. Malformed groups retry on the next runtime check without rereading a healthy group that is not due. Timed-out groups have a five-minute cooldown that also applies across reconnects and foreground setup. Reconnection, changed capabilities or a changed offset forces groups that are outside cooldown to be read. Movement still reads its conversion reference and selected memory under exclusive ownership, and memory travel requires a valid complete memory group.
+During an established session, height notifications update position without issuing GATT reads. Setup, reconnect and explicit Home Assistant entity refreshes read the capabilities, reference, position, memories and reminders. Timed-out optional groups keep their five-minute cooldown across requests and reconnects. Movement still reads its conversion reference and selected memory under exclusive ownership.
 
 | Freshness term | Meaning in this integration | HA behavior |
 | --- | --- | --- |
 | Not read | No validated value in this process/session | Unknown data is never substituted with zero |
-| Valid live height | Position from this ready session plus its validated reference | Notifications publish height; periodic reference/position checks continue during notification traffic |
-| Valid last-read setting | A successfully decoded group in this ready session | Displayed until a scheduled check, reference change or disconnect; age is time since the group read, not since any notification |
+| Valid live height | Position from this ready session plus its validated reference | Notifications publish height against the validated session reference |
+| Valid last-read setting | A successfully decoded group in this ready session | Displayed until a requested refresh, reference change or disconnect; age is time since the group read, not since any notification |
 | Invalid group | A matching reply failed decoding, an optional query timed out or calibration invalidated cached settings | That group's entities are unavailable; another group's valid read can remain available |
-| Lost or ambiguous session | Disconnect, timeout, invalid reference or other transport failure | All ordinary readings become unavailable; cached objects are diagnostic history only |
+| Lost or ambiguous session | Disconnect, timeout, invalid reference or other transport failure | Height keeps its last value with `stale: true`; controls require a valid session |
 
-The five-minute interval is an explicit software read policy, not evidence of an overloaded controller or proof that the OLED sleeps. During an unchanged four-slot session, the synthetic request count is two extended reads per normal check instead of ten; a due full check retains the existing memory barriers. Polling yields while control owns the client, so deadlines are not hard real-time guarantees. The number entity holds its last settled height during travel while the measurement sensor stays live. All timeouts invalidate the transport generation. An optional-query timeout can recover within the same refresh by reconnecting with that group excluded; at most two extra connections are attempted within the original 60-second refresh budget. Required-data, barrier, authentication, link and recovery failures still fail the refresh. Recovery never uses cached height or a queued target. The operation sensor reports explicit requests apart from this telemetry, and deliberate connection ownership is described in [Deliberate connection ownership](#deliberate-connection-ownership).
+The five-minute cooldown limits retries of an optional group after a timeout. It does not schedule an automatic refresh. An explicit refresh yields while control owns the client. The number entity holds its last settled height during travel while the measurement sensor stays live. All timeouts invalidate the transport generation. An optional-query timeout can recover within the same 60-second refresh deadline by reconnecting with that group excluded, with at most two extra connections. Required-data, barrier, authentication, link and recovery failures still fail the refresh.
 
 ## Operation ownership
 
@@ -110,7 +110,7 @@ A second target or calibration cannot compete with an active operation. Cancella
 
 The [connection lifecycle](onboarding.md) defines authentication, setup transfer and retry. HA supplies current connectable device metadata; the integration does not force `hci0`, clear unrelated bonds or choose a proxy by name.
 
-A backend disconnect cancels pending I/O. For a loaded entry that still wants a connection, the coordinator runs one read-only recovery refresh without waiting for the next poll. It waits for foreground control cleanup, coalesces repeated disconnect notifications and awaits HA's serialized `async_refresh()` until the read finishes. It does not use `async_request_refresh()` for recovery because that method may return after queuing a delayed refresh during HA's debounce cooldown. The owned recovery task must still exist when unload needs to cancel and drain connector work. A failed recovery returns to normal polling; it does not start a separate retry loop. Release, unload and shutdown suppress pending recovery. Ambiguous query failures still invalidate the session because some DPG replies do not identify their request. Reconnection never resumes movement; a later explicit control request must validate its own readiness and bounds.
+A backend disconnect cancels pending I/O. For a loaded entry that still wants a connection, the coordinator runs one read-only recovery refresh. It waits for foreground control cleanup, coalesces repeated disconnect notifications and awaits HA's serialized `async_refresh()` until the read finishes. It does not use `async_request_refresh()` for recovery because that method may return after queuing a delayed refresh during HA's debounce cooldown. The owned recovery task must still exist when unload needs to cancel and drain connector work. After a failed recovery, a connectable advertisement or explicit refresh can request another attempt. Release, unload and shutdown suppress pending recovery. Ambiguous query failures still invalidate the session because some DPG replies do not identify their request. Reconnection never resumes movement; a later explicit control request must validate its own readiness and bounds.
 
 Discovery metadata is required when establishing a new link. A ready connected client keeps reading on its existing transport even if HA no longer has an advertisement record. Those reads must still succeed; missing discovery alone neither proves a dead session nor justifies disconnecting it. No cached reading substitutes for a failed live read.
 
@@ -125,9 +125,9 @@ The **Keep connected** switch holds the owner's intent. It is kept apart from th
 
 | State | Intent | Radio activity | Readings |
 | --- | --- | --- | --- |
-| Connected | On | Normal polling and reads | Live |
-| Recovering | On | One requested refresh after an unexpected drop, then normal polling on failure | Unavailable until a read succeeds |
-| Released | Off | None: no device lookup, connection or poll | Unavailable; the cached values are not shown as live |
+| Connected | On | Notifications and requested reads | Live |
+| Recovering | On | One refresh after an unexpected drop, then advertisement-triggered or requested refreshes | Last measured height marked stale |
+| Released | Off | None: no device lookup or connection | Unavailable; the cached values are not shown as live |
 
 ```mermaid
 stateDiagram-v2
@@ -136,7 +136,7 @@ stateDiagram-v2
     [*] --> Connected: intent on, first read succeeds
     [*] --> Released: intent off at startup
     Connected --> Recovering: link lost
-    Recovering --> Connected: poll succeeds
+    Recovering --> Connected: refresh succeeds
     Connected --> Released: switch off
     Recovering --> Released: switch off
     Released --> Connected: switch on, read succeeds
@@ -153,14 +153,13 @@ stateDiagram-v2
 **While released**
 
 - The client refuses to connect, so only an explicit turn-on can reconnect it.
-- A scheduled poll still fires but returns before any radio lookup.
 
 **Turning it on**
 
 - The client resumes and performs one normal connection and read, with the same bounded timeout.
 - Every group is read afresh, because the earlier link loss invalidated them.
 - It never sends a target, calibrates or activates a client.
-- On failure the intent stays on, the action reports `connection_failed` and the normal poll retries.
+- On failure the intent stays on, the action reports `connection_failed` and a later connectable advertisement can trigger another attempt.
 
 **Overlapping requests**
 
@@ -186,7 +185,7 @@ This section defines the intended refactoring boundary, not implemented state fi
 | --- | --- | --- |
 | Telemetry sample | Raw position, speed word, observation time and connection generation | A sample from a closed generation cannot become current after reconnect |
 | Configuration snapshot | Reference, memories, reminders, per-group read time and validity | Last-read configuration is not permission to move; unknown/unsupported differs from a failed read |
-| Connection state | Disconnected, connecting, authenticating, ready, recovering or deliberately suspended | Suspension must not trigger a polling-driven reconnect; readiness is not a movement result |
+| Connection state | Disconnected, connecting, authenticating, ready, recovering or deliberately suspended | Suspension must not trigger a background reconnect; readiness is not a movement result |
 | Operation result | Operation identifier, kind, requested goal, phase, start/end time and typed outcome/reason | Reject competing goals without queueing; successful explicit Stop is interrupted rather than failed. The operation sensor implements the phase, requested goal, outcome and reason; the identifier, kind and timestamps remain proposed |
 | Device capabilities | Protocol flags, implemented operations and evidence-supported model/firmware scope | An advertised bit does not establish a working setter or compatibility with another family |
 

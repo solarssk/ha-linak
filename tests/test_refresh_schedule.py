@@ -1,9 +1,10 @@
 """Reference polling and settings ages use separate read schedules."""
 
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_fire_time_changed
 
@@ -105,21 +106,35 @@ async def test_due_settings_timeout_recovers_height_and_preserves_last_success()
     await desk.disconnect()
 
 
-async def test_notifications_do_not_postpone_scheduled_reference_read(hass):
+async def test_height_notifications_replace_periodic_gatt_reads(hass):
+    assert await async_setup_component(hass, "homeassistant", {})
     entry, fake = await setup_entry(hass, OPTIONS)
-    desk = entry.runtime_data.desk
-    with patch(
-        "custom_components.ha_linak.coordinator.bluetooth.async_ble_device_from_address",
-        return_value=desk.device,
-    ):
+    height_id = "sensor.desk_height"
+    before = hass.states.get(height_id).state
+    fake.writes.clear()
+
+    with patch.object(
+        fake, "read_gatt_char", AsyncMock(wraps=fake.read_gatt_char)
+    ) as read:
         now = dt_util.utcnow()
-        async_fire_time_changed(hass, now + timedelta(seconds=30))
-        await hass.async_block_till_done(wait_background_tasks=True)
-        fake.callbacks[HEIGHT_UUID](None, bytearray.fromhex("e8030000"))
-        fake.writes.clear()
         async_fire_time_changed(hass, now + timedelta(seconds=61))
         await hass.async_block_till_done(wait_background_tasks=True)
-        assert queries(fake) == [0x80, 0x81]
+        fake.callbacks[HEIGHT_UUID](None, bytearray.fromhex("e8030000"))
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert hass.states.get(height_id).state != before
+
+        async_fire_time_changed(hass, now + timedelta(minutes=10))
+        await hass.async_block_till_done(wait_background_tasks=True)
+        read.assert_not_awaited()
+        assert queries(fake) == []
+
+        await hass.services.async_call(
+            "homeassistant", "update_entity", {"entity_id": height_id}, blocking=True
+        )
+        read.assert_awaited()
+        assert 0x80 in queries(fake)
+        assert 0x88 in queries(fake)
+
     await hass.config_entries.async_unload(entry.entry_id)
 
 

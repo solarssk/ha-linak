@@ -93,7 +93,7 @@ async def switch(hass, service):
 
 
 async def tick(hass, seconds=61):
-    """Fire the scheduled poll and let its task finish."""
+    """Advance HA time and drain pending tasks."""
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
     for _ in range(6):
         await asyncio.sleep(0.02)
@@ -163,7 +163,7 @@ async def test_cached_measurements_are_not_live_while_released(hass):
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_polling_and_refreshes_never_reconnect_a_released_desk(hass):
+async def test_refreshes_never_reconnect_a_released_desk(hass):
     fake = MotionBleak()
     entry = await add_entry(hass)
     with radio(fake) as (lookup, connect):
@@ -181,8 +181,7 @@ async def test_polling_and_refreshes_never_reconnect_a_released_desk(hass):
                 await coordinator.async_refresh()
             await tick(hass, 61)
             await tick(hass, 200)
-            # The scheduled poll really ran, and still did nothing radio-related.
-            assert update.call_count >= 4
+            assert update.call_count == 3
         assert lookup.call_count == lookups
         assert connect.call_count == connects
         assert not coordinator.desk.connected
@@ -630,7 +629,9 @@ async def test_repeated_and_overlapping_callers_end_in_one_consistent_state(hass
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_a_failed_reconnect_keeps_the_intent_and_a_later_poll_recovers(hass):
+async def test_a_failed_reconnect_keeps_the_intent_and_an_explicit_refresh_recovers(
+    hass,
+):
     fake = MotionBleak()
     entry = await add_entry(hass)
     with radio(fake) as (_, connect):
@@ -647,7 +648,7 @@ async def test_a_failed_reconnect_keeps_the_intent_and_a_later_poll_recovers(has
         assert hass.states.get(HEIGHT).state == "82"
         assert hass.states.get(HEIGHT).attributes["stale"] is True
         connect.side_effect = fake.reconnect
-        await tick(hass, 61)
+        await entry.runtime_data.async_refresh()
         assert hass.states.get(CONNECTION).state == "on"
         assert hass.states.get(HEIGHT).state != "unavailable"
         assert motion_writes(fake) == []

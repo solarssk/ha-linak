@@ -71,7 +71,7 @@ The evidence register contains the complete method and limits for each finding. 
 
 ## Control traffic and state freshness
 
-A full settings refresh currently runs every 60 seconds. This is an implementation schedule, not evidence that the desk requires a settings keepalive. Target keepalives serve a different purpose and exist only during explicit movement.
+Earlier versions polled every 60 seconds. The integration now uses height notifications and requested reads while connected. The effect on OLED sleep with an open BLE session still needs physical validation. Movement keepalives run only during explicit movement.
 
 Do not reduce traffic by making stale telemetry look current. A future refresh design must separate live position, last-read panel configuration and host preferences, then define which settings survive restart with a visible age. The current implementation has no durable stale-settings snapshot. See [state and freshness](architecture.md#state-and-freshness).
 

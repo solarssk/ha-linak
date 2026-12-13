@@ -414,3 +414,148 @@ async def test_recovery_waits_for_motion_cleanup_and_never_resumes_target(hass):
         assert connect.call_count == 2
         assert motion_writes(replacement) == []
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_simultaneous_recovery_requests_share_one_attempt(hass):
+    """Two triggers in one loop turn must not start competing BLE sessions."""
+    entry = await add_entry(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, ADDRESS)}, name="Desk"
+    )
+    fake = MotionBleak()
+    with radio(fake) as (lookup, connect):
+        lookup.return_value = None
+        await start(hass, entry)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        coordinator = entry.runtime_data
+        assert coordinator.recovery_diagnostics["attempts"] == 1
+
+        lookup.return_value = DEVICE
+        coordinator.async_start_background_connection(entry)
+        coordinator.async_start_background_connection(entry)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await tick(hass, 31)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+        assert coordinator.recovery_diagnostics["attempts"] == 2
+        assert coordinator.recovery_diagnostics["next_retry_seconds"] is None
+        connect.assert_awaited_once()
+        assert hass.states.get(CONNECTION).state == "on"
+        assert motion_writes(fake) == []
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_failed_connection_recovers_on_timer_without_an_advertisement(hass):
+    """An offline registered desk does not require another discovery callback."""
+    entry = await add_entry(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, ADDRESS)}, name="Desk"
+    )
+    fake = MotionBleak()
+    with radio(fake) as (lookup, connect):
+        lookup.return_value = None
+        await start(hass, entry)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        coordinator = entry.runtime_data
+        assert coordinator.recovery_diagnostics["attempts"] == 1
+        assert coordinator.recovery_diagnostics["consecutive_failures"] == 1
+        await tick(hass, 29)
+        connect.assert_not_called()
+        lookup.return_value = DEVICE
+        await tick(hass, 31)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        connect.assert_awaited_once()
+        assert hass.states.get(CONNECTION).state == "on"
+        assert coordinator.recovery_diagnostics == {
+            "attempts": 2,
+            "consecutive_failures": 0,
+            "next_retry_seconds": None,
+        }
+        assert motion_writes(fake) == []
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_connection_retry_backoff_is_capped_and_does_not_poll_a_live_link(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        connect.side_effect = ConnectionError("synthetic unavailable desk")
+        fake.is_connected = False
+        coordinator = entry.runtime_data
+        coordinator.desk._disconnected(fake)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        for index, delay in enumerate((30, 60, 120, 300, 300), 1):
+            info = coordinator.recovery_diagnostics
+            assert info["consecutive_failures"] == index
+            assert delay - 1 < info["next_retry_seconds"] <= delay
+            before = connect.call_count
+            await tick(hass, delay - 1)
+            assert connect.call_count == before
+            await tick(hass, delay + 1)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert connect.call_count == before + 1
+        replacement = MotionBleak()
+        connect.side_effect = replacement.reconnect
+        await tick(hass, 301)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert coordinator.recovery_diagnostics["consecutive_failures"] == 0
+        before = connect.call_count
+        replacement.writes.clear()
+        await tick(hass, 900)
+        assert connect.call_count == before
+        assert replacement.writes == []
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("ending", ["release", "unload", "shutdown"])
+async def test_pending_connection_retry_is_suppressed_by_owner_or_lifecycle(
+    hass, ending
+):
+    entry = await add_entry(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, ADDRESS)}, name="Desk"
+    )
+    fake = MotionBleak()
+    with radio(fake) as (lookup, connect):
+        lookup.return_value = None
+        await start(hass, entry)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        coordinator = entry.runtime_data
+        assert coordinator.recovery_diagnostics["next_retry_seconds"] is not None
+        if ending == "release":
+            await coordinator.async_set_connection_wanted(False)
+        elif ending == "unload":
+            await hass.config_entries.async_unload(entry.entry_id)
+        else:
+            hass.set_state(CoreState.stopping)
+        before = lookup.call_count
+        await tick(hass, 600)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert lookup.call_count == before
+        connect.assert_not_called()
+        assert coordinator.recovery_diagnostics["next_retry_seconds"] is None
+        if ending != "unload":
+            await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_failed_explicit_takeback_retries_without_replaying_a_control(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    with radio(fake) as (lookup, connect):
+        await start(hass, entry)
+        coordinator = entry.runtime_data
+        await coordinator.async_set_connection_wanted(False)
+        lookup.return_value = None
+        with pytest.raises(HomeAssistantError):
+            await coordinator.async_set_connection_wanted(True)
+        assert coordinator.recovery_diagnostics["consecutive_failures"] == 1
+        replacement = MotionBleak()
+        lookup.return_value = DEVICE
+        connect.side_effect = replacement.reconnect
+        await tick(hass, 31)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert coordinator.desk.connected
+        assert coordinator.recovery_diagnostics["next_retry_seconds"] is None
+        assert motion_writes(replacement) == []
+        await hass.config_entries.async_unload(entry.entry_id)

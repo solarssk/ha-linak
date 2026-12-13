@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 import logging
 from time import monotonic
 
@@ -14,6 +15,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.event import async_call_later
 
 from .client import BLUETOOTH_BACKENDS, DeskClient, DeskState, backend_category
 from .connection_intent import remember_connection, wants_connection
@@ -32,6 +34,7 @@ _LOGGER = logging.getLogger(__name__)
 # failed setup builds a new coordinator for every retry.
 _UNREACHABLE_WARNED = "ha_linak_unreachable_warned"
 ADVERTISEMENT_RECOVERY_INTERVAL = 10
+RECONNECT_BACKOFF = (30, 60, 120, 300)
 
 
 def _failure_reason(error: Exception) -> str:
@@ -58,6 +61,10 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self._recovery_needed = False
         self._recovery_task: asyncio.Task[None] | None = None
         self._next_advertisement_recovery = 0.0
+        self._retry_cancel: Callable[[], None] | None = None
+        self._retry_at: float | None = None
+        self._recovery_failures = 0
+        self._recovery_attempts = 0
         self.desk = take_session(hass, self.address)
         if self.desk is not None:
             self.desk.changed = self._changed
@@ -115,6 +122,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                     return
                 await self.async_refresh()
                 if not self.last_update_success and self.connection_wanted:
+                    self._schedule_connection_retry()
                     raise HomeAssistantError(
                         translation_domain=DOMAIN, translation_key="connection_failed"
                     )
@@ -123,6 +131,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 self.async_update_listeners()
 
     async def _release(self) -> None:
+        self._reset_connection_retry()
         try:
             await self._async_cancel_background_connection()
             if self.desk is not None:
@@ -175,6 +184,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def _changed(self) -> None:
         if self.desk is not None and self.desk.connected:
+            self._reset_connection_retry()
             self.disconnected_reading_groups = None
             self._recovery_needed = False
             self._validate_control_reference(self.desk.state)
@@ -253,6 +263,9 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def async_start_background_connection(self, entry: ConfigEntry) -> None:
         """Start the owned refresh after setup or loss of a runtime link."""
+        if self._recovery_task is not None:
+            return
+        self._cancel_connection_retry()
         task = entry.async_create_background_task(
             self.hass,
             self._async_recover(),
@@ -267,6 +280,70 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     def _clear_recovery_task(self, task: asyncio.Task[None]) -> None:
         if self._recovery_task is task:
             self._recovery_task = None
+            if not task.cancelled():
+                self._schedule_connection_retry()
+
+    @property
+    def recovery_diagnostics(self) -> dict[str, int | float | None]:
+        """Describe owned retries without exposing BLE objects or identifiers."""
+        return {
+            "attempts": self._recovery_attempts,
+            "consecutive_failures": self._recovery_failures,
+            "next_retry_seconds": round(max(0, self._retry_at - monotonic()), 3)
+            if self._retry_at is not None
+            else None,
+        }
+
+    def _can_recover(self) -> bool:
+        entry = self.config_entry
+        return (
+            not self._closed
+            and not self.hass.is_stopping
+            and entry is not None
+            and entry.state is ConfigEntryState.LOADED
+            and self.connection_wanted
+            and (
+                self.desk is None or not (self.desk.connected or self.desk.control_busy)
+            )
+        )
+
+    @callback
+    def _cancel_connection_retry(self) -> None:
+        if self._retry_cancel is not None:
+            self._retry_cancel()
+            self._retry_cancel = None
+        self._retry_at = None
+
+    @callback
+    def _reset_connection_retry(self) -> None:
+        self._cancel_connection_retry()
+        self._recovery_failures = 0
+        self._next_advertisement_recovery = 0.0
+
+    @callback
+    def _schedule_connection_retry(self) -> None:
+        """Retry a failed connection even when no new advertisement arrives."""
+        if (
+            not self._can_recover()
+            or self._recovery_task is not None
+            or self._retry_cancel is not None
+        ):
+            return
+        self._recovery_failures += 1
+        delay = RECONNECT_BACKOFF[
+            min(self._recovery_failures - 1, len(RECONNECT_BACKOFF) - 1)
+        ]
+        self._retry_at = monotonic() + delay
+        self._retry_cancel = async_call_later(self.hass, delay, self._retry_connection)
+        _LOGGER.debug("Read-only connection retry scheduled in %ss", delay)
+
+    @callback
+    def _retry_connection(self, _now: datetime) -> None:
+        self._retry_cancel = None
+        self._retry_at = None
+        if self._can_recover() and self._recovery_task is None:
+            assert self.config_entry is not None
+            self.async_start_background_connection(self.config_entry)
 
     async def _async_recover(self) -> None:
         """Use the coordinator's serialized refresh, never replay a control."""
@@ -278,6 +355,11 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             and self.config_entry.state is ConfigEntryState.LOADED
             and (self.desk is None or not self.desk.connected)
         ):
+            self._recovery_attempts += 1
+            _LOGGER.debug(
+                "Starting read-only connection recovery attempt %s",
+                self._recovery_attempts,
+            )
             # The debounced request API may return before a delayed refresh
             # starts. Own the serialized refresh until it finishes so unload
             # can cancel and drain the actual connector work.
@@ -364,6 +446,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self.disconnected_reading_groups = None
             self._validate_control_reference(state)
             self._update_device_identity()
+            self._reset_connection_retry()
             self.hass.data.get(_UNREACHABLE_WARNED, set()).discard(self.address)
             return state
         except (BleakError, ConnectionError, TimeoutError, ValueError) as err:
@@ -583,6 +666,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
 
     async def _async_cancel_background_connection(self) -> None:
         self._recovery_needed = False
+        self._cancel_connection_retry()
         if (task := self._recovery_task) is not None:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

@@ -110,7 +110,7 @@ A second target or calibration cannot compete with an active operation. Cancella
 
 The [connection lifecycle](onboarding.md) defines authentication, setup transfer and retry. HA supplies current connectable device metadata; the integration does not force `hci0`, clear unrelated bonds or choose a proxy by name.
 
-A backend disconnect cancels pending I/O. For a loaded entry that still wants a connection, the coordinator runs one read-only recovery refresh. It waits for foreground control cleanup, coalesces repeated disconnect notifications and awaits HA's serialized `async_refresh()` until the read finishes. It does not use `async_request_refresh()` for recovery because that method may return after queuing a delayed refresh during HA's debounce cooldown. The owned recovery task must still exist when unload needs to cancel and drain connector work. After a failed recovery, a connectable advertisement or explicit refresh can request another attempt. Release, unload and shutdown suppress pending recovery. Ambiguous query failures still invalidate the session because some DPG replies do not identify their request. Reconnection never resumes movement; a later explicit control request must validate its own readiness and bounds.
+A backend disconnect cancels pending I/O. For a loaded entry that still wants a connection, the coordinator runs one read-only recovery refresh. It waits for foreground control cleanup, coalesces repeated disconnect notifications and awaits HA's serialized `async_refresh()` until the read finishes. It does not use `async_request_refresh()` for recovery because that method may return after queuing a delayed refresh during HA's debounce cooldown. The owned recovery task must still exist when unload needs to cancel and drain connector work. After a failed recovery, one owned timer requests another read-only attempt after 30, 60, 120 and then 300 seconds, capped at five minutes between attempts. A connectable advertisement can accelerate recovery under the existing throttle; an explicit refresh remains available. A successful session resets the backoff and cancels the timer. Healthy connected sessions receive no periodic GATT reads. Diagnostics expose background attempt and consecutive-failure counts and the remaining retry delay. A timer guarantees another attempt, not a radio connection: the panel must still accept GATT connections. Release, unload and shutdown suppress pending recovery. Ambiguous query failures still invalidate the session because some DPG replies do not identify their request. Reconnection never resumes movement; a later explicit control request must validate its own readiness and bounds.
 
 Discovery metadata is required when establishing a new link. A ready connected client keeps reading on its existing transport even if HA no longer has an advertisement record. Those reads must still succeed; missing discovery alone neither proves a dead session nor justifies disconnecting it. No cached reading substitutes for a failed live read.
 
@@ -126,7 +126,7 @@ The **Keep connected** switch holds the owner's intent. It is kept apart from th
 | State | Intent | Radio activity | Readings |
 | --- | --- | --- | --- |
 | Connected | On | Notifications and requested reads | Live |
-| Recovering | On | One refresh after an unexpected drop, then advertisement-triggered or requested refreshes | Last measured height marked stale |
+| Recovering | On | One refresh after an unexpected drop, then backoff, advertisement-triggered or requested refreshes | Last measured height marked stale |
 | Released | Off | None: no device lookup or connection | Unavailable; the cached values are not shown as live |
 
 ```mermaid
@@ -159,7 +159,7 @@ stateDiagram-v2
 - The client resumes and performs one normal connection and read, with the same bounded timeout.
 - Every group is read afresh, because the earlier link loss invalidated them.
 - It never sends a target, calibrates or activates a client.
-- On failure the intent stays on, the action reports `connection_failed` and a later connectable advertisement can trigger another attempt.
+- On failure the intent stays on, the action reports `connection_failed` and a retry timer or later connectable advertisement can trigger another attempt.
 
 **Overlapping requests**
 

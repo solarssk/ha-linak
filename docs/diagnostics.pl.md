@@ -6,6 +6,12 @@ Ten poradnik pomaga opisać problem, zebrać dostępne dane i przygotować zgło
 
 Po uruchomieniu HA encja Połączenie dla wcześniej zarejestrowanego biurka może od razu pokazać stan wyłączony. Sprawdź najpierw przełącznik Utrzymuj połączenie. Jeśli jest włączony, HA próbuje połączyć się w tle. Bieżąca wysokość i sterowanie staną się dostępne po zweryfikowanym odczycie.
 
+## Ponawianie połączenia
+
+Gdy intencja Utrzymuj połączenie jest włączona, nieudane połączenie w tle ponawia się po 30, 60, 120, a następnie 300 sekundach. Nowa reklama może przyspieszyć próbę. Zdrowe połączenie nie jest okresowo odpytywane. Celowe rozłączenie i wyładowanie integracji anulują timer, a zamykanie HA blokuje kolejne próby.
+
+Diagnostyka zawiera `recovery.attempts` (próby odzyskania w tle od załadowania), `recovery.consecutive_failures` (błędy od udanego połączenia lub celowego rozłączenia) i `recovery.next_retry_seconds` (czas do następnej próby; `null` oznacza brak timera). Liczniki nie oznaczają pojedynczych prób wykonywanych wewnątrz connectora. Ponowienie nie gwarantuje, że panel przyjmie połączenie.
+
 ## Zgłoszenie i logi po polsku
 
 Wypełnij [polski formularz błędu](https://github.com/solarssk/ha-linak/issues/new?template=bug.pl.yml), a brakujące informacje oznacz „nie wiem”. Nie powtarzaj nieoczekiwanego ruchu, nie zrywaj połączenia podczas jazdy i nie resetuj parowania dla zebrania logów.

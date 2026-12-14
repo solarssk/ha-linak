@@ -140,7 +140,7 @@ Failure handling depends on the read:
 
 Each optional group can cause one recovery per refresh within the original deadline. A complete validated read restores availability; cached settings never authorize memory movement.
 
-Reference/position checks run every 60 seconds; healthy memories and reminders are each due five minutes after their last successful read. Malformed groups retry at the next check. Reconnect and changed references force reads outside timeout cooldown. Calibration verifies only required reads and invalidates optional groups after a reference/capability change. Notifications do not refresh a settings age or postpone scheduled checks. These intervals are read policy, not a measured claim about firmware load or OLED sleep.
+Healthy connected sessions use notifications without periodic GATT reads. Setup, reconnect, explicit refresh and controls that require fresh data initiate reads. An optional timeout keeps its five-minute cooldown across requests and reconnects, but the cooldown does not schedule a settings read. Failed background connections have a separate 30/60/120/300-second retry backoff. Calibration verifies only required reads and invalidates optional groups after a reference/capability change. These policies do not establish firmware load or OLED sleep behavior.
 
 If height works but memory entities are unavailable, check `settings.memories.error` and the timed-out command in debug logs. Unused slots need not be populated for setup. Issue [#54](https://github.com/solarssk/ha-linak/issues/54) reports successive `MEMORY_3` and `MEMORY_4` timeouts resolved by filling those slots, but the empty-slot wire response and exact panel/firmware remain unconfirmed. Do not reset the panel as an incidental diagnostic step.
 
@@ -326,6 +326,7 @@ Enable optional diagnostics through **Settings → Devices & services → Entiti
 | --- | --- |
 | `connected`, `stage`, `last_update_success` | Client readiness, last phase and shared-read availability |
 | `connection_wanted` | The Keep connected intent; `false` means a deliberate release, which is not a fault |
+| `recovery.attempts`, `recovery.consecutive_failures`, `recovery.next_retry_seconds` | Background recovery attempts since load, failures since the last successful connection or deliberate release, and seconds until the owned retry timer; `null` means no timer is scheduled. These are not individual connector-attempt counts. |
 | `bluetooth.signal_strength`, `bluetooth.signal_strength_source` | Cached RSSI with explicit `advertisement` source; not active-link RSSI |
 | `bluetooth.backend` | Allowlisted active connection backend category |
 | `controls.range_configured`, `controls.busy` | Whether usable bounds exist and a foreground operation owns the client |

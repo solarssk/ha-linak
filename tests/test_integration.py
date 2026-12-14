@@ -276,11 +276,17 @@ async def test_diagnostics_do_not_contain_device_identifiers(hass):
         operation=OperationStatus(),
         last_operation=None,
         connection_wanted=True,
+        recovery_diagnostics={
+            "attempts": 2,
+            "consecutive_failures": 1,
+            "next_retry_seconds": 30.0,
+        },
     )
     result = await async_get_config_entry_diagnostics(hass, entry)
     serialized = json.dumps(result)
     assert ADDRESS not in serialized
     assert "Private location" not in serialized
+    assert result["recovery"] == entry.runtime_data.recovery_diagnostics
 
 
 @pytest.mark.parametrize(

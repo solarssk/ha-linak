@@ -29,7 +29,7 @@ These differences are research questions, not instructions to copy behavior into
 | Initial control ordering | Wake before control Stop | Control Stop before wake | Compare ordering only in a bounded experiment |
 | Stop frames | Control `ff 00` and reference-input `01 80` | Control `ff 00` followed by reference-input `01 80` | Shared bounded cleanup; physical-panel handback still needs observation |
 | Target loop | Version-specific keepalive/feedback policy | Serialized target, 0.2-second wait and fresh read | Compare effective latency, not only the configured wait |
-| Recovery | Connection manager schedules retries and closes stale links | One HA refresh requested on unexpected disconnect, then normal polling; discovery metadata is needed only for new links | Never resume an old target after recovery |
+| Recovery | Connection manager schedules retries and closes stale links | One owned HA refresh on unexpected disconnect, then bounded backoff or advertisement-triggered recovery; discovery metadata is needed only for new links | Never resume an old target after recovery |
 
 The [pinned idasen implementation](https://github.com/newAM/idasen/blob/db7cdd246d4ccb6e09ee3dfe83d192d9a5623b5b/idasen/__init__.py) and [connection manager](https://github.com/abmantis/idasen-ha/blob/3.0.1/idasen_ha/connection_manager.py) are the comparison sources. Upstream's DPG1C initialization is also discussed in [issue 32](https://github.com/rhyst/linak-controller/issues/32#issuecomment-1784055470). Neither source replaces the [hardware evidence](hardware-results.md).
 
@@ -57,7 +57,7 @@ The [protocol reference](protocol.md) owns exact frames; the [settings reference
 
 ## State and traffic design
 
-A full refresh still runs every 60 seconds. Runtime decoding failures in completed memory/reminder replies now have per-group validity and last-success ages; initial setup/calibration and ambiguous transport failures remain strict. A durable settings snapshot and independent refresh schedules are not implemented. Further optimization must separate:
+Healthy connections use notifications without periodic reads. Requested refreshes retain per-group validity, last-success ages and timeout cooldowns; initial setup/calibration and ambiguous transport failures remain strict. Offline retry timers only recover failed connections. A durable settings snapshot is not implemented. State ownership must separate:
 
 | State | Freshness requirement | Must not do |
 | --- | --- | --- |

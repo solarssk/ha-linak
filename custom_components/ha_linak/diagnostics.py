@@ -22,6 +22,7 @@ async def async_get_config_entry_diagnostics(  # NOSONAR(S7503) HA coroutine con
         "connection_wanted": coordinator.connection_wanted,
         "stage": coordinator.desk.stage if coordinator.desk else "not_started",
         "last_update_success": coordinator.last_update_success,
+        "recovery": coordinator.recovery_diagnostics,
         "bluetooth": {
             "signal_strength": coordinator.signal_strength,
             "signal_strength_source": "advertisement",

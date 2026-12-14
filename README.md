@@ -28,7 +28,7 @@ Control a height-adjustable desk with a LINAK **DPG1C** panel from Home Assistan
 **0.1.1 is for supervised use on DPG1C.** Hardware acceptance is not complete:
 
 - Full-range arrival, physical stopping accuracy and repeatable panel handback remain unverified.
-- Failed background connections retry after 30, 60, 120 and then 300 seconds while Keep connected is on. A new advertisement can accelerate recovery. Long-term Bluetooth reliability and recovery from panel sleep remain unverified.
+- After a live link drops, the first BLE connection phase has a 20-second limit. A failed recovery retries once after one second. Startup and later failures retry after 30, 60, 120 and then 300 seconds while Keep connected is on. A new advertisement can accelerate recovery. Long-term Bluetooth reliability and recovery from panel sleep remain unverified.
 
 Before using automations, read the [release notes](CHANGELOG.md) and [remaining hardware tests](docs/hardware-results.md#hardware-acceptance-matrix).
 

@@ -80,6 +80,7 @@ from .protocol import (
 _LOGGER = logging.getLogger(__name__)
 
 REFRESH_TIMEOUT = 60
+FIRST_RECONNECT_TIMEOUT = 20
 IO_TIMEOUT = 10
 QUERY_TIMEOUT = 8
 SETTINGS_RETRY_INTERVAL = 300
@@ -740,6 +741,7 @@ class DeskClient:
 
     async def _connect(self) -> None:
         """Establish and subscribe a fresh session before any DPG reads."""
+        recovering = self.unexpectedly_disconnected
         await self.disconnect()
         self._closing = False
         self._link_lost = False
@@ -748,16 +750,16 @@ class DeskClient:
         self.protocol_validated = False
         generation = self._generation
         self._set_stage("connection")
-        self.client = await establish_connection(
-            BleakClientWithServiceCache,
-            self.device,
-            "LINAK desk",
-            disconnected_callback=self._disconnected,
-            # HA reevaluates the adapter on each connector retry. A local
-            # two-attempt cap can end setup before a healthy path is chosen.
-            # Keep the connector policy inside refresh's overall deadline.
-            ble_device_callback=self.device_callback,
-        )
+        # Bound only the first transport acquisition after link loss. Once
+        # connected, pairing and reads retain the normal refresh deadline.
+        async with asyncio.timeout(FIRST_RECONNECT_TIMEOUT if recovering else None):
+            self.client = await establish_connection(
+                BleakClientWithServiceCache,
+                self.device,
+                "LINAK desk",
+                disconnected_callback=self._disconnected,
+                ble_device_callback=self.device_callback,
+            )
         _LOGGER.debug(
             "BLE session connected: backend=%s", backend_category(self.client)
         )

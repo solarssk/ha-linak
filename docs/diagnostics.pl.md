@@ -8,7 +8,7 @@ Po uruchomieniu HA encja Połączenie dla wcześniej zarejestrowanego biurka mo�
 
 ## Ponawianie połączenia
 
-Gdy intencja Utrzymuj połączenie jest włączona, nieudane połączenie w tle ponawia się po 30, 60, 120, a następnie 300 sekundach. Nowa reklama może przyspieszyć próbę. Zdrowe połączenie nie jest okresowo odpytywane. Celowe rozłączenie i wyładowanie integracji anulują timer, a zamykanie HA blokuje kolejne próby.
+Po utracie sesji pierwsza próba zestawienia BLE ma limit 20 sekund. Po niepowodzeniu integracja ponawia próbę po sekundzie. Przy starcie i po kolejnych niepowodzeniach z włączoną opcją Utrzymuj połączenie próby następują po 30, 60, 120, a następnie 300 sekundach. Nowa reklama może przyspieszyć próbę. Zdrowe połączenie nie jest okresowo odpytywane. Celowe rozłączenie i wyładowanie integracji anulują timer, a zamykanie HA blokuje kolejne próby.
 
 Diagnostyka zawiera `recovery.attempts` (próby odzyskania w tle od załadowania), `recovery.consecutive_failures` (błędy od udanego połączenia lub celowego rozłączenia) i `recovery.next_retry_seconds` (czas do następnej próby; `null` oznacza brak timera). Liczniki nie oznaczają pojedynczych prób wykonywanych wewnątrz connectora. Ponowienie nie gwarantuje, że panel przyjmie połączenie.
 

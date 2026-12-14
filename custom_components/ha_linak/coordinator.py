@@ -63,6 +63,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self._next_advertisement_recovery = 0.0
         self._retry_cancel: Callable[[], None] | None = None
         self._retry_at: float | None = None
+        self._fast_retry = False
         self._recovery_failures = 0
         self._recovery_attempts = 0
         self.desk = take_session(hass, self.address)
@@ -204,6 +205,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                     or self.desk.position_needs_refresh
                 )
             ):
+                self._fast_retry = self.desk.unexpectedly_disconnected
                 self._recovery_needed = True
                 self.disconnected_reading_groups = self.desk.settings_at_disconnect
             self.async_set_update_error(
@@ -317,6 +319,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def _reset_connection_retry(self) -> None:
         self._cancel_connection_retry()
+        self._fast_retry = False
         self._recovery_failures = 0
         self._next_advertisement_recovery = 0.0
 
@@ -330,9 +333,10 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         ):
             return
         self._recovery_failures += 1
-        delay = RECONNECT_BACKOFF[
-            min(self._recovery_failures - 1, len(RECONNECT_BACKOFF) - 1)
-        ]
+        # Only a lost live session earns one quick retry. Preserve normal
+        # startup backoff and give the next attempt the full connector budget.
+        delays = (1, *RECONNECT_BACKOFF) if self._fast_retry else RECONNECT_BACKOFF
+        delay = delays[min(self._recovery_failures - 1, len(delays) - 1)]
         self._retry_at = monotonic() + delay
         self._retry_cancel = async_call_later(self.hass, delay, self._retry_connection)
         _LOGGER.debug("Read-only connection retry scheduled in %ss", delay)

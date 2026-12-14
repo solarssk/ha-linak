@@ -4,6 +4,7 @@
 
 ### 🐛 Fixes
 
+- Avoid the deprecated Home Assistant device registry sentinel while preserving the last known desk model and firmware.
 - Stop periodic Bluetooth reads. Height updates come from desk notifications, and reads run on connection, explicit refresh or as required by a control.
 - Recover from an invalid height notification with one read-only refresh on the existing Bluetooth session.
 - Keep the last measured height, offset, stored positions and reminder readings visible with `stale: true` during temporary link loss.

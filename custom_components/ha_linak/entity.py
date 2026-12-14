@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 import math
+from typing import TypedDict
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -10,11 +11,15 @@ from homeassistant.helpers.device_registry import (
     DeviceInfo,
     format_mac,
 )
-from homeassistant.helpers.typing import UNDEFINED
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import LinakCoordinator
+
+
+class _ReportedIdentity(TypedDict, total=False):
+    model: str
+    sw_version: str
 
 
 class LinakEntity(CoordinatorEntity[LinakCoordinator]):
@@ -30,15 +35,18 @@ class LinakEntity(CoordinatorEntity[LinakCoordinator]):
         """Use reported identity; never invent an exact model from a MAC/name."""
         coordinator = self.coordinator
         identity = coordinator.desk.identity if coordinator.desk else None
+        reported: _ReportedIdentity = {}
+        if identity:
+            if identity.model:
+                reported["model"] = identity.model
+            if identity.firmware:
+                reported["sw_version"] = identity.firmware
         return DeviceInfo(
             identifiers={(DOMAIN, coordinator.address)},
             connections={(CONNECTION_BLUETOOTH, format_mac(coordinator.address))},
             name=coordinator.name,
             manufacturer="LINAK",
-            model=identity.model if identity and identity.model else UNDEFINED,
-            sw_version=identity.firmware
-            if identity and identity.firmware
-            else UNDEFINED,
+            **reported,
         )
 
 

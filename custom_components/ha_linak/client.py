@@ -25,7 +25,7 @@ from .calibration import (
     PREVIEW_TOLERANCE_RAW,
 )
 from .protocol import activation_request
-from .device_profile import DeviceIdentity, MODEL_UUID, FIRMWARE_UUID
+from .device_profile import DeviceIdentity, Family, MODEL_UUID, FIRMWARE_UUID
 from .control_settings import ControlSettings
 from .reminder_settings import ReminderProfileActive, interval_minutes
 from .motion import (
@@ -80,6 +80,9 @@ from .protocol import (
 _LOGGER = logging.getLogger(__name__)
 
 REFRESH_TIMEOUT = 60
+FIRST_RECONNECT_TIMEOUT = 20
+LINK_SETTLE_SECONDS = 5
+BLUEZ_RECONNECT_GRACE = 1
 IO_TIMEOUT = 10
 QUERY_TIMEOUT = 8
 SETTINGS_RETRY_INTERVAL = 300
@@ -233,6 +236,7 @@ class DeskClient:
         self._closing = False
         self._ready = False
         self._generation = 0
+        self._link_task: asyncio.Task[None] | None = None
         self._calibration_task: asyncio.Task[Any] | None = None
         self._reminder_task: asyncio.Task[Any] | None = None
         self._motion_task: asyncio.Task[None] | None = None
@@ -328,6 +332,7 @@ class DeskClient:
     def _disconnected(self, client: BleakClient) -> None:
         if client is not self.client:
             return
+        self._cancel_link_update()
         self._close_in_background(client)
         self._ready = False
         if not self._closing:
@@ -740,7 +745,17 @@ class DeskClient:
 
     async def _connect(self) -> None:
         """Establish and subscribe a fresh session before any DPG reads."""
+        recovering = self.unexpectedly_disconnected
+        local_drop = (
+            recovering
+            and self.client is not None
+            and backend_category(self.client) == "bluez_dbus"
+        )
         await self.disconnect()
+        if local_drop:
+            # Give the peripheral time to leave its non-connectable beacon phase.
+            await asyncio.sleep(BLUEZ_RECONNECT_GRACE)
+            self._require_unreleased()
         self._closing = False
         self._link_lost = False
         self.settings_at_disconnect = None
@@ -748,16 +763,16 @@ class DeskClient:
         self.protocol_validated = False
         generation = self._generation
         self._set_stage("connection")
-        self.client = await establish_connection(
-            BleakClientWithServiceCache,
-            self.device,
-            "LINAK desk",
-            disconnected_callback=self._disconnected,
-            # HA reevaluates the adapter on each connector retry. A local
-            # two-attempt cap can end setup before a healthy path is chosen.
-            # Keep the connector policy inside refresh's overall deadline.
-            ble_device_callback=self.device_callback,
-        )
+        # Bound only the first transport acquisition after link loss. Once
+        # connected, pairing and reads retain the normal refresh deadline.
+        async with asyncio.timeout(FIRST_RECONNECT_TIMEOUT if recovering else None):
+            self.client = await establish_connection(
+                BleakClientWithServiceCache,
+                self.device,
+                "LINAK desk",
+                disconnected_callback=self._disconnected,
+                ble_device_callback=self.device_callback,
+            )
         _LOGGER.debug(
             "BLE session connected: backend=%s", backend_category(self.client)
         )
@@ -879,12 +894,38 @@ class DeskClient:
         if reminders_due:
             self._record_settings("reminders", reminders_valid)
         self.state = state
+        if (
+            not self.protocol_validated
+            and self.identity.family is Family.DPG
+            and backend_category(self.client) == "bluez_dbus"
+        ):
+            self._link_task = asyncio.create_task(self._update_link(self.client))
         self.protocol_validated = True
         self._ready = True
         if state.position is not None:
             self._panel_movement.seed(state.position.speed_raw)
         self._set_stage("ready")
         return state
+
+    def _cancel_link_update(self) -> None:
+        if self._link_task is not None:
+            self._link_task.cancel()
+            self._link_task = None
+
+    async def _update_link(self, client: BleakClient) -> None:
+        """Let the panel negotiate first, then tolerate short radio gaps."""
+        await asyncio.sleep(LINK_SETTLE_SECONDS)
+        if self.client is not client or not self.connected or self.control_busy:
+            return
+        update = getattr(client, "set_connection_params", None)
+        if update is None:
+            return
+        try:
+            # 48 x 1.25 ms interval, no latency, 400 x 10 ms supervision.
+            async with asyncio.timeout(2):
+                await update(48, 48, 0, 400)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Optional BlueZ link update failed: %s", type(err).__name__)
 
     async def _refresh_optional(
         self,
@@ -1591,6 +1632,7 @@ class DeskClient:
             health.valid = False
 
     async def _disconnect_link(self) -> None:
+        self._cancel_link_update()
         self._closing = True
         self._link_lost = True
         # Whatever ends the session, an observed panel movement ends with it.

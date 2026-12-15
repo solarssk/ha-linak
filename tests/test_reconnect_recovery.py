@@ -331,6 +331,46 @@ async def test_separate_outages_each_get_one_recovery(hass):
         await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_lost_link_reselects_after_stall_then_restores_full_budget(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    replacement = MotionBleak()
+    cancelled = asyncio.Event()
+
+    async def stalled(*_args, **_kwargs):
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cancelled.set()
+
+    async def slower_reconnect(*args, **kwargs):
+        await asyncio.sleep(0.08)
+        return replacement.reconnect(*args, **kwargs)
+
+    with (
+        radio(fake) as (_, connect),
+        patch("custom_components.ha_linak.client.FIRST_RECONNECT_TIMEOUT", 0.04),
+    ):
+        await start(hass, entry)
+        coordinator = entry.runtime_data
+        connect.side_effect = stalled
+        fake.is_connected = False
+        coordinator.desk._disconnected(fake)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert cancelled.is_set()
+        assert 0 < coordinator.recovery_diagnostics["next_retry_seconds"] <= 1
+        assert hass.states.get(HEIGHT).attributes["stale"] is True
+        connect.side_effect = slower_reconnect
+        await tick(hass, 2)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert connect.await_count == 3
+        assert hass.states.get(CONNECTION).state == "on"
+        assert hass.states.get(HEIGHT).attributes["stale"] is False
+        assert coordinator.recovery_diagnostics["consecutive_failures"] == 0
+        assert motion_writes(replacement) == []
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_failed_recovery_does_not_start_a_retry_loop(hass):
     fake = MotionBleak()
     entry = await add_entry(hass)
@@ -341,6 +381,10 @@ async def test_failed_recovery_does_not_start_a_retry_loop(hass):
         entry.runtime_data.desk._disconnected(fake)
         await hass.async_block_till_done(wait_background_tasks=True)
         assert connect.call_count == 2
+        await tick(hass, 2)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert connect.call_count == 3
+        assert 29 < entry.runtime_data.recovery_diagnostics["next_retry_seconds"] <= 30
         assert not entry.runtime_data.last_update_success
         assert hass.states.get(CONNECTION).state == "off"
         assert motion_writes(fake) == []
@@ -485,7 +529,7 @@ async def test_connection_retry_backoff_is_capped_and_does_not_poll_a_live_link(
         coordinator = entry.runtime_data
         coordinator.desk._disconnected(fake)
         await hass.async_block_till_done(wait_background_tasks=True)
-        for index, delay in enumerate((30, 60, 120, 300, 300), 1):
+        for index, delay in enumerate((1, 30, 60, 120, 300, 300), 1):
             info = coordinator.recovery_diagnostics
             assert info["consecutive_failures"] == index
             assert delay - 1 < info["next_retry_seconds"] <= delay

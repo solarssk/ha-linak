@@ -63,7 +63,7 @@
 **0.1.1 jest do użycia pod nadzorem na DPG1C.** Akceptacja sprzętowa nie jest zakończona:
 
 - Dojazd w pełnym zakresie, dokładność zatrzymania i powtarzalny powrót do obsługi panelu pozostają niezweryfikowane.
-- Gdy Utrzymuj połączenie jest włączone, nieudane próby w tle ponawiają się po 30, 60, 120, a następnie 300 sekundach. Nowa reklama może przyspieszyć próbę. Długotrwała niezawodność Bluetooth i odzyskiwanie po uśpieniu panelu pozostają niezweryfikowane.
+- Po utracie lokalnego połączenia BlueZ integracja czeka sekundę na wznowienie reklam. Pierwsza próba zestawienia BLE ma limit 20 sekund. Jeśli się nie powiedzie, integracja ponawia próbę po sekundzie. Przy włączonej opcji Utrzymuj połączenie kolejne próby następują po 30, 60, 120, a następnie 300 sekundach. Nowa reklama może przyspieszyć próbę. Długotrwała niezawodność Bluetooth i odzyskiwanie po uśpieniu panelu pozostają niezweryfikowane.
 
 Przed użyciem automatyzacji przeczytaj [opis wydania](../CHANGELOG.md) i [pozostałe testy sprzętowe](../docs/hardware-results.md#hardware-acceptance-matrix).
 

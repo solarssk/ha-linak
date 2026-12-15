@@ -4,6 +4,8 @@
 
 ### 🐛 Fixes
 
+- Request a four-second supervision timeout on identified local BlueZ DPG sessions and allow one second for advertising to resume after local link loss.
+- After a live link drops, limit the first Bluetooth connection phase to 20 seconds and retry once after one second if recovery fails. Later attempts retain normal timeouts and backoff.
 - Avoid the deprecated Home Assistant device registry sentinel while preserving the last known desk model and firmware.
 - Retry failed background Bluetooth connections after 30, 60, 120 and then 300 seconds without requiring another advertisement. Healthy sessions remain notification-driven, and release, unload and shutdown suppress retries. Diagnostics report recovery attempts, consecutive failures and the next retry.
 - Stop periodic Bluetooth reads. Height updates come from desk notifications, and reads run on connection, explicit refresh or as required by a control.

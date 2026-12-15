@@ -253,3 +253,64 @@ async def test_identity_registry_update_leaves_other_devices_and_owner_name_alon
     assert registry.async_get(own.id).name_by_user == "My desk"
     assert registry.async_get(other.id).model == "Other model"
     await coordinator.async_close()
+
+
+@pytest.mark.parametrize(
+    "outcome", ["success", "unsupported", "error", "busy", "drop", "close", "proxy"]
+)
+async def test_local_dpg_link_update_is_session_scoped_and_optional(outcome):
+    from unittest.mock import AsyncMock
+
+    fake = IdentityBleak()
+    if outcome != "proxy":
+        fake.backend_id = "bluez_dbus"
+    update = AsyncMock()
+    if outcome != "unsupported":
+        fake.set_connection_params = update
+    if outcome == "error":
+        update.side_effect = BleakError("unsupported")
+    with (
+        patch("custom_components.ha_linak.client.pair_bluez"),
+        patch("custom_components.ha_linak.client.LINK_SETTLE_SECONDS", 0.02),
+    ):
+        desk = await refresh(fake)
+        before = list(fake.writes)
+        if outcome == "drop":
+            fake.is_connected = False
+            desk._disconnected(fake)
+        if outcome == "close":
+            await desk.disconnect()
+        if outcome == "busy":
+            desk._motion_task = asyncio.current_task()
+        await asyncio.sleep(0.05)
+        desk._motion_task = None
+        if outcome in ("success", "error"):
+            update.assert_awaited_once_with(48, 48, 0, 400)
+        else:
+            update.assert_not_awaited()
+        assert desk.connected == (outcome not in ("drop", "close"))
+        assert fake.writes == before
+        await desk.disconnect()
+
+
+async def test_bluez_drop_allows_beacons_to_settle_before_connecting():
+    fake = IdentityBleak()
+    fake.backend_id = "bluez_dbus"
+    with patch("custom_components.ha_linak.client.pair_bluez"):
+        desk = await refresh(fake)
+        fake.is_connected = False
+        desk._disconnected(fake)
+        with (
+            patch("custom_components.ha_linak.client.BLUEZ_RECONNECT_GRACE", 0.08),
+            patch(
+                "custom_components.ha_linak.client.establish_connection",
+                return_value=IdentityBleak(),
+            ) as connect,
+        ):
+            recovery = asyncio.create_task(desk.refresh())
+            await asyncio.sleep(0.02)
+            connect.assert_not_called()
+            await recovery
+            connect.assert_awaited_once()
+            assert desk.connected
+            await desk.disconnect()

@@ -301,10 +301,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         """The latest settled result, which outlives the return to idle."""
         return None if self.desk is None else self.desk.operation.last
 
-    @callback
-    def _changed(self) -> None:
-        if self.idle_released:
-            return
+    def _note_idle_activity(self) -> None:
         if self.idle_enabled and (
             not self._idle_cancel
             or self.operation.active
@@ -312,6 +309,12 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             or not self.desk.can_idle
         ):
             self._reset_idle()
+
+    @callback
+    def _changed(self) -> None:
+        if self.idle_released:
+            return
+        self._note_idle_activity()
         if self.desk is not None and self.desk.connected:
             self._reset_connection_retry()
             self.disconnected_reading_groups = None
@@ -736,10 +739,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     async def async_stop(self) -> None:
         await self._async_control("stop")
 
-    async def _async_control(self, action: str, value: float | int = 0) -> None:
-        if action == "stop" and self.waking:
-            self._wake_cancelled = True
-            return
+    async def _async_prepare_control(self, action: str) -> None:
         if self.waking:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="control_unavailable"
@@ -752,6 +752,12 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             and self.desk is not None
         ):
             await self._async_wake(action)
+
+    async def _async_control(self, action: str, value: float | int = 0) -> None:
+        if action == "stop" and self.waking:
+            self._wake_cancelled = True
+            return
+        await self._async_prepare_control(action)
         if action != "stop" and has_idasen_conflict(self.hass, self.address):
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="idasen_conflict"

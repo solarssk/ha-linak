@@ -91,6 +91,8 @@ The five-minute cooldown limits retries of an optional group after a timeout. It
 
 ## Operation ownership
 
+Optional idle release keeps the owner intent on. After five idle minutes a stationary session with no pending work releases Bluetooth. The coordinator suppresses background recovery and preserves cached readings until a target, a preset or a request for continuous connectivity arrives. A travel request has a 20-second deadline to refresh the session. Stop invalidates the pending request. A failed refresh can recover connectivity later without replaying travel. Explicit owner release still takes precedence.
+
 One desk must have one active owner of its BLE connection. The [cross-integration check](onboarding.md#one-integration-per-desk) rejects known enabled IKEA entries for the same address before new LINAK I/O. Idle refresh releases our connection on conflict; Stop and cleanup retain their existing ownership rules. This registry check is not a system-wide Bluetooth mutex. The client reserves a foreground operation before awaiting I/O and uses one query lock to serialize its exchanges.
 
 | Operation | Shared lock/ownership | Possible panel side effects |

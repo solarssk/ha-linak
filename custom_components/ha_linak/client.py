@@ -1049,6 +1049,40 @@ class DeskClient:
             for group, health in self.settings_health.items()
         }
 
+    async def confirm_idle(self) -> bool:
+        """Recheck a residual speed once without replacing newer notifications."""
+        previous = self.state.position
+        client = self.client
+        if not (previous and previous.speed_raw and client and self.connected):
+            return self.can_idle
+        if self.control_busy or self._lock.locked():
+            return False
+        async with self._lock:
+            try:
+                payload = await self._io(client.read_gatt_char(HEIGHT_UUID), IO_TIMEOUT)
+                sample = decode_position(bytes(payload))
+            except (BleakError, ConnectionError, TimeoutError, ValueError) as err:
+                await self._discard_after_read_error(err)
+                self.changed()
+                return False
+            if self.client is not client or self.state.position is not previous:
+                return False
+            self.state.position = sample
+        if sample != previous:
+            self.changed()
+        return self.can_idle
+
+    @property
+    def can_idle(self) -> bool:
+        """Only release a stationary, fully initialized and unused session."""
+        return (
+            self.connected
+            and not self.control_busy
+            and not self._lock.locked()
+            and self.state.position is not None
+            and self.state.position.speed_raw == 0
+        )
+
     @property
     def control_busy(self) -> bool:
         return (

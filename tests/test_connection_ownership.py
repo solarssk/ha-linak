@@ -1,6 +1,7 @@
 """Deliberate connection ownership: intent, polling, races and recovery, simulated."""
 
 import asyncio
+import struct
 from contextlib import contextmanager
 from datetime import timedelta
 from unittest.mock import patch
@@ -28,7 +29,7 @@ from custom_components.ha_linak.motion import (
     STOP,
     TARGET_UUID,
 )
-from custom_components.ha_linak.protocol import DPG_UUID
+from custom_components.ha_linak.protocol import DPG_UUID, PositionSample
 from custom_components.ha_linak.setup_session import offer_session
 from custom_components.ha_linak.switch import LinakKeepConnectedSwitch
 from homeassistant.const import CONF_ADDRESS
@@ -696,4 +697,226 @@ async def test_diagnostics_report_the_intent_apart_from_the_link(hass):
         result = await async_get_config_entry_diagnostics(hass, entry)
         assert result["connection_wanted"] is False
         assert result["connected"] is False
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_idle_keeps_readings_and_wakes_only_on_request(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        height = hass.states.get(HEIGHT).state
+        before = len(motion_writes(fake))
+        await c.async_set_idle(True)
+        await tick(hass, 301)
+        assert c.idle_released
+        assert hass.states.get(HEIGHT).state == height
+        assert hass.states.get(HEIGHT).attributes["stale"]
+        assert hass.states.get(CONNECTION).state == "off"
+        c.async_recover_from_advertisement(None, None)
+        await tick(hass, 601)
+        assert connect.call_count == 1
+        assert len(motion_writes(fake)) == before
+        with patch.object(c.desk, "move_to_cm") as move:
+            await c.async_move_to_cm(83)
+            move.assert_awaited_once()
+        assert connect.call_count == 2
+        assert not hass.states.get(HEIGHT).attributes["stale"]
+        await tick(hass, 301)
+        assert c.idle_released
+        await c.async_set_idle(False)
+        assert c.desk.connected
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_idle_stop_prevents_late_motion(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        assert c.idle_released
+        refresh = c.async_refresh
+
+        async def interrupted():
+            await c.async_stop()
+            await refresh()
+
+        with (
+            patch.object(c, "async_refresh", interrupted),
+            patch.object(c.desk, "move_to_memory") as move,
+        ):
+            with pytest.raises(HomeAssistantError):
+                await c.async_move_to_memory(0)
+            move.assert_not_called()
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_idle_switch_busy_manual_release_and_memory(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        registry = er.async_get(hass)
+        idle = registry.async_get_entity_id(
+            "switch", DOMAIN, f"{ADDRESS}_idle_disconnect"
+        )
+        assert hass.states.get(idle).state == "off"
+        await hass.services.async_call(
+            "switch", "turn_on", {"entity_id": idle}, blocking=True
+        )
+        async with c.desk._lock:
+            timer = c._idle_cancel
+            c._changed()
+            assert c._idle_cancel is not timer
+            await tick(hass, 301)
+        assert c.desk.connected
+        await tick(hass, 301)
+        assert c.idle_released
+        for key, domain in (("go_to_memory_1", "button"), ("target_height", "number")):
+            item = registry.async_get_entity_id(domain, DOMAIN, f"{ADDRESS}_{key}")
+            assert hass.states.get(item).state != "unavailable"
+        with patch.object(c.desk, "move_to_memory") as move:
+            await c.async_move_to_memory(0)
+            move.assert_awaited_once()
+        await tick(hass, 301)
+        await switch(hass, "turn_off")
+        await hass.services.async_call(
+            "switch", "turn_off", {"entity_id": idle}, blocking=True
+        )
+        assert not c.desk.connected
+        with pytest.raises(HomeAssistantError):
+            await c.async_move_to_cm(83)
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_idle_failed_wake_no_replay(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (lookup, _):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        before = len(motion_writes(fake))
+        lookup.return_value = None
+        with pytest.raises(HomeAssistantError):
+            await c.async_move_to_cm(83)
+        lookup.return_value = DEVICE
+        await c.async_refresh()
+        assert c.desk.connected
+        assert len(motion_writes(fake)) == before
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_idle_ownership_races_and_stale_callbacks(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await c._async_idle(dt_util.utcnow())
+        assert c.desk.connected
+        await c.async_set_idle(True)
+        async with c._ownership:
+            delayed = asyncio.create_task(c._async_idle(dt_util.utcnow()))
+            await asyncio.sleep(0)
+            c._reset_idle()
+        await delayed
+        assert c.desk.connected
+        c._changed()
+        release = c.desk.release
+
+        async def late_failure():
+            await release()
+            raise TimeoutError
+
+        with patch.object(c.desk, "release", late_failure):
+            await tick(hass, 301)
+        assert c.idle_released
+        c._changed()
+        await c.async_refresh()
+        assert not c.desk.connected
+        async with c._ownership:
+            wake = asyncio.create_task(c.async_move_to_cm(83))
+            await asyncio.sleep(0)
+            assert c.waking
+            with pytest.raises(HomeAssistantError):
+                await c.async_move_to_memory(0)
+            await c.async_stop()
+        with pytest.raises(HomeAssistantError):
+            await wake
+        assert not c.desk.connected
+        assert not c.waking
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("reason", ["timeout", "offset", "memory"])
+async def test_idle_rejects_late_or_changed_reference(hass, reason):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        refresh = c.async_refresh
+
+        async def changed():
+            if reason == "timeout":
+                raise TimeoutError
+            await refresh()
+            if reason == "offset":
+                c.data.offset_raw += 1
+            else:
+                c.data.memories = []
+
+        with (
+            patch.object(c, "async_refresh", changed),
+            patch.object(c.desk, "move_to_memory") as move,
+        ):
+            with pytest.raises(HomeAssistantError):
+                await c.async_move_to_memory(0)
+            move.assert_not_called()
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "outcome", ["stationary", "moving", "newer", "timeout", "busy"]
+)
+async def test_idle_rechecks_residual_speed(hass, outcome):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        desk = c.desk
+        desk.state.position = PositionSample(fake.position, 1)
+        before = len(motion_writes(fake))
+
+        async def sample(_uuid):
+            if outcome == "timeout":
+                raise TimeoutError
+            if outcome == "newer":
+                desk.state.position = PositionSample(fake.position + 1, 2)
+            return struct.pack("<HH", fake.position, int(outcome == "moving"))
+
+        with patch.object(fake, "read_gatt_char", side_effect=sample) as read:
+            if outcome == "busy":
+                async with desk._lock:
+                    await tick(hass, 301)
+                read.assert_not_called()
+            else:
+                await tick(hass, 301)
+                read.assert_awaited_once()
+        assert c.idle_released == (outcome == "stationary")
+        if outcome == "timeout":
+            assert not desk.connected
+            assert c._retry_cancel is not None
+        elif outcome == "newer":
+            assert desk.state.position.speed_raw == 2
+        else:
+            assert desk.connected == (outcome != "stationary")
+        assert len(motion_writes(fake)) == before
         await hass.config_entries.async_unload(entry.entry_id)

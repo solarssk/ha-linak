@@ -284,6 +284,9 @@
       }
     },
     "switch": {
+      "idle_disconnect": {
+        "name": "Rozłącz po 5 minutach bezczynności"
+      },
       "keep_connected": {
         "name": "Utrzymuj połączenie"
       }

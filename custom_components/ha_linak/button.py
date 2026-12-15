@@ -56,7 +56,9 @@ class LinakStop(LinakEntity, ButtonEntity):
     @property
     def available(self) -> bool:
         desk = self.coordinator.desk
-        return desk is not None and (desk.connected or desk.control_busy)
+        return self.coordinator.waking or (
+            desk is not None and (desk.connected or desk.control_busy)
+        )
 
     async def async_press(self) -> None:
         await self.coordinator.async_stop()
@@ -74,9 +76,18 @@ class LinakMemory(LinakEntity, ButtonEntity):
         memories = self.coordinator.data.memories
         return (
             self.coordinator.controls is not None
-            and super().available
             and self.coordinator.desk is not None
-            and self.coordinator.desk.settings_health["memories"].valid
+            and (
+                (
+                    super().available
+                    and self.coordinator.desk.settings_health["memories"].valid
+                )
+                or (
+                    self.coordinator.idle_released
+                    and "memories"
+                    in (self.coordinator.disconnected_reading_groups or ())
+                )
+            )
             and self.index < len(memories)
             and memories[self.index].position_raw is not None
         )

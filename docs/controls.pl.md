@@ -59,6 +59,12 @@ Przed kolejnym celem poczekaj na koniec ruchu albo naciśnij **Stop**. Polecenia
 
 Stop nie wymaga skonfigurowanego zakresu, ale potrzebuje gotowego połączenia. Wynik Operacji opisuje wykonanie polecenia, nie jest niezależnym dowodem fizycznego zatrzymania. **Utrata Bluetooth może uniemożliwić zdalny Stop.**
 
+## Rozłącz po 5 minutach bezczynności
+
+Domyślnie opcja jest wyłączona. Gdy biurko stoi przez pięć minut, integracja zwalnia Bluetooth. Czujnik połączenia pokazuje brak połączenia. Ostatnie odczyty mają atrybut `stale: true`. Zmiany na panelu będą widoczne dopiero po połączeniu. Wyłączenie tej opcji przywraca stałe połączenie.
+
+Polecenie ustawienia wysokości lub wyboru pamięci czeka do 20 sekund na nowe odczyty. Przez ten czas obserwuj biurko. Podczas ponownego łączenia Stop tylko anuluje oczekujące polecenie. Nie wysyła sygnału zatrzymania do biurka. Ruch rozpoczęty na panelu zatrzymaj na panelu. Zmiana kalibracji lub zapisanych pozycji może wymagać ponownego wyboru. Nieudana próba nie uruchomi ruchu później. Ręczne wyłączenie opcji **Utrzymuj połączenie** blokuje również łączenie na żądanie.
+
 ## Utrzymuj połączenie
 
 Encja **Utrzymuj połączenie** jest domyślnie wyłączona w rejestrze. Po jej włączeniu możesz użyć przełącznika do zwolnienia połączenia:

@@ -15,7 +15,12 @@ from .entity import LinakEntity
 async def async_setup_entry(  # NOSONAR(S7503) HA coroutine contract
     _hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    async_add_entities([LinakKeepConnectedSwitch(entry.runtime_data, "keep_connected")])
+    async_add_entities(
+        [
+            LinakKeepConnectedSwitch(entry.runtime_data, "keep_connected"),
+            LinakIdleSwitch(entry.runtime_data, "idle_disconnect"),
+        ]
+    )
 
 
 class LinakKeepConnectedSwitch(LinakEntity, SwitchEntity):
@@ -43,3 +48,24 @@ class LinakKeepConnectedSwitch(LinakEntity, SwitchEntity):
 
     async def async_turn_off(self, **_kwargs: Any) -> None:
         await self.coordinator.async_set_connection_wanted(False)
+
+
+class LinakIdleSwitch(LinakEntity, SwitchEntity):
+    """Allow the display to sleep between requests."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_icon = "mdi:bluetooth-sleep"
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.idle_enabled
+
+    async def async_turn_on(self, **_kwargs: Any) -> None:
+        await self.coordinator.async_set_idle(True)
+
+    async def async_turn_off(self, **_kwargs: Any) -> None:
+        await self.coordinator.async_set_idle(False)

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.2.0-rc.2
+
+The integration can release Bluetooth between requests while keeping the last readings visible.
+
+### ⚠️ Before you update
+
+- Restart Home Assistant after installation. Enable **Disconnect after 5 minutes idle** to opt in.
+
+### 🔧 Improvements
+
+- Target and memory commands can wait up to 20 seconds for fresh readings. Stop cancels a pending command during reconnection. Failed commands are never replayed.
+- If the last sample still shows movement after idle time, the integration checks speed again before disconnecting.
+
+### 📌 Known limitations
+
+- During idle release, readings have `stale: true` and local adjustments remain invisible until reconnection. Test under supervision. Panel sleep and physical stopping behavior depend on hardware.
+
 ## 0.2.0-rc.1
 
 This release candidate improves automatic Bluetooth recovery and keeps the last measured values visible while the desk is offline.

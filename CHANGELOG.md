@@ -2,18 +2,32 @@
 
 ## Unreleased
 
+## 0.2.0-rc.1
+
+This release candidate improves automatic Bluetooth recovery and keeps the last measured values visible while the desk is offline.
+
+### ⚠️ Before you update
+
+- Restart Home Assistant after installation. Keep your existing pairing, configuration entry and measured height limits.
+- Check the connection sensor and the `stale` attribute before relying on a reading. Controls require a fresh connection. Reconnecting never replays movement.
+
+### 🔧 Improvements
+
+- Load registered desks before Bluetooth connects. Keep the last known model and firmware and mark cached height, offset, stored positions and reminder readings as stale during an outage.
+- Use notifications instead of periodic reads on healthy links. Diagnostics show recovery attempts, consecutive failures and the time until the next retry.
+- On recognized DPG panels using local BlueZ, request a four-second supervision timeout to tolerate brief radio gaps. Persistent link loss can take longer to detect.
+
 ### 🐛 Fixes
 
-- Request a four-second supervision timeout on identified local BlueZ DPG sessions and allow one second for advertising to resume after local link loss.
-- After a live link drops, limit the first Bluetooth connection phase to 20 seconds and retry once after one second if recovery fails. Later attempts retain normal timeouts and backoff.
-- Avoid the deprecated Home Assistant device registry sentinel while preserving the last known desk model and firmware.
-- Retry failed background Bluetooth connections after 30, 60, 120 and then 300 seconds without requiring another advertisement. Healthy sessions remain notification-driven, and release, unload and shutdown suppress retries. Diagnostics report recovery attempts, consecutive failures and the next retry.
-- Stop periodic Bluetooth reads. Height updates come from desk notifications, and reads run on connection, explicit refresh or as required by a control.
-- Recover from an invalid height notification with one read-only refresh on the existing Bluetooth session.
-- Keep the last measured height, offset, stored positions and reminder readings visible with `stale: true` during temporary link loss.
-- Load the entities of a registered desk before Bluetooth connects. The connection sensor reports disconnected while the first attempt runs in the background. Controls require a fresh read.
-- Preserve the desk's last known model and firmware during offline startup, and keep immediate recovery available after cancelling a queued connection attempt.
-- Try reconnecting when Home Assistant receives a connectable Bluetooth advertisement from a disconnected desk. Keep displaying the last measured height during a temporary link loss and mark it with the `stale` attribute.
+- Retry even when Home Assistant delivers no new advertisement. Startup and sustained failures use delays of 30, 60, 120 and then 300 seconds. A new advertisement can bring a retry forward.
+- After unexpected local BlueZ loss, wait one second for advertising to resume. After link loss, limit the first connection phase to 20 seconds and retry once after one second if recovery fails.
+- Recover from invalid height notifications with a read-only refresh. Allow immediate recovery after a queued attempt is cancelled.
+- Remove use of the deprecated Home Assistant `UNDEFINED` alias.
+
+### 📌 Known limitations
+
+- Recovery time depends on the panel, adapter and radio conditions. Reliable wake after prolonged sleep, power-loss recovery and proxy failover remain unverified across hardware.
+- A successful Stop response cannot confirm physical braking distance. See the [hardware acceptance matrix](docs/hardware-results.md#hardware-acceptance-matrix).
 
 ## 0.2.0-beta.1
 

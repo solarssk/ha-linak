@@ -172,7 +172,7 @@ It shows what the integration is doing with the desk and how the last request en
 
 This option defaults to off. After five stationary minutes the integration releases Bluetooth. Connection turns off and readings carry `stale: true`. Local panel adjustments remain invisible until reconnection. Turn this option off to restore continuous connectivity.
 
-A target or preset request waits up to 20 seconds for fresh readings. Stay with the desk during this delay. Stop cancels pending travel. A calibration or preset change can require a new selection. Failed requests never run later. Turning **Keep connected** off manually also blocks on-demand connections.
+A target or preset request waits up to 20 seconds for fresh readings. Stay with the desk during this delay. During reconnection, Stop only cancels the pending request. It sends no Stop command to the desk. Use the physical panel to stop movement started there. A calibration or preset change can require a new selection. Failed requests never run later. Turning **Keep connected** off manually also blocks on-demand connections.
 
 ### Keep connected switch
 

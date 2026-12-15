@@ -1,6 +1,7 @@
 """Deliberate connection ownership: intent, polling, races and recovery, simulated."""
 
 import asyncio
+import struct
 from contextlib import contextmanager
 from datetime import timedelta
 from unittest.mock import patch
@@ -28,7 +29,7 @@ from custom_components.ha_linak.motion import (
     STOP,
     TARGET_UUID,
 )
-from custom_components.ha_linak.protocol import DPG_UUID
+from custom_components.ha_linak.protocol import DPG_UUID, PositionSample
 from custom_components.ha_linak.setup_session import offer_session
 from custom_components.ha_linak.switch import LinakKeepConnectedSwitch
 from homeassistant.const import CONF_ADDRESS
@@ -878,4 +879,44 @@ async def test_idle_rejects_late_or_changed_reference(hass, reason):
             with pytest.raises(HomeAssistantError):
                 await c.async_move_to_memory(0)
             move.assert_not_called()
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "outcome", ["stationary", "moving", "newer", "timeout", "busy"]
+)
+async def test_idle_rechecks_residual_speed(hass, outcome):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        desk = c.desk
+        desk.state.position = PositionSample(fake.position, 1)
+        before = len(motion_writes(fake))
+
+        async def sample(_uuid):
+            if outcome == "timeout":
+                raise TimeoutError
+            if outcome == "newer":
+                desk.state.position = PositionSample(fake.position + 1, 2)
+            return struct.pack("<HH", fake.position, int(outcome == "moving"))
+
+        with patch.object(fake, "read_gatt_char", side_effect=sample) as read:
+            if outcome == "busy":
+                async with desk._lock:
+                    await tick(hass, 301)
+                read.assert_not_called()
+            else:
+                await tick(hass, 301)
+                read.assert_awaited_once()
+        assert c.idle_released == (outcome == "stationary")
+        if outcome == "timeout":
+            assert not desk.connected
+            assert c._retry_cancel is not None
+        elif outcome == "newer":
+            assert desk.state.position.speed_raw == 2
+        else:
+            assert desk.connected == (outcome != "stationary")
+        assert len(motion_writes(fake)) == before
         await hass.config_entries.async_unload(entry.entry_id)

@@ -63,7 +63,7 @@ Stop nie wymaga skonfigurowanego zakresu, ale potrzebuje gotowego połączenia. 
 
 Domyślnie opcja jest wyłączona. Gdy biurko stoi przez pięć minut, integracja zwalnia Bluetooth. Czujnik połączenia pokazuje brak połączenia. Ostatnie odczyty mają atrybut `stale: true`. Zmiany na panelu będą widoczne dopiero po połączeniu. Wyłączenie tej opcji przywraca stałe połączenie.
 
-Polecenie ustawienia wysokości lub wyboru pamięci czeka do 20 sekund na nowe odczyty. Przez ten czas obserwuj biurko. Stop anuluje oczekujące polecenie. Zmiana kalibracji lub zapisanych pozycji może wymagać ponownego wyboru. Nieudana próba nie uruchomi ruchu później. Ręczne wyłączenie opcji **Utrzymuj połączenie** blokuje również łączenie na żądanie.
+Polecenie ustawienia wysokości lub wyboru pamięci czeka do 20 sekund na nowe odczyty. Przez ten czas obserwuj biurko. Podczas ponownego łączenia Stop tylko anuluje oczekujące polecenie. Nie wysyła sygnału zatrzymania do biurka. Ruch rozpoczęty na panelu zatrzymaj na panelu. Zmiana kalibracji lub zapisanych pozycji może wymagać ponownego wyboru. Nieudana próba nie uruchomi ruchu później. Ręczne wyłączenie opcji **Utrzymuj połączenie** blokuje również łączenie na żądanie.
 
 ## Utrzymuj połączenie
 

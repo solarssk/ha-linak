@@ -122,12 +122,15 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             ):
                 return
             if (
-                not desk.can_idle
-                or self.waking
+                self.waking
                 or self.operation.active
                 or not self.last_update_success
+                or not await desk.confirm_idle()
+                or generation != self._idle_generation
+                or self._closed
             ):
                 self._reset_idle()
+                self._schedule_connection_retry()
                 return
             self.disconnected_reading_groups = frozenset(
                 k for k, v in desk.settings_health.items() if v.valid

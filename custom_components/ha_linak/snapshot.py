@@ -64,20 +64,20 @@ def remember(
     if state.position is None or state.position.speed_raw or state.offset_raw is None:
         return None
     reminders = state.reminders
-    data: dict[str, Any] = dict(
-        address=entry.data["address"],
-        position=state.position.position_raw,
-        offset=state.offset_raw,
-        memories=[m.position_raw for m in state.memories]
+    data: dict[str, Any] = {
+        "address": entry.data["address"],
+        "position": state.position.position_raw,
+        "offset": state.offset_raw,
+        "memories": [m.position_raw for m in state.memories]
         if desk.settings_health["memories"].valid
         else None,
-        reminders=[
+        "reminders": [
             reminders.flags_raw,
             *(v for pair in reminders.profiles_raw for v in pair),
         ]
         if reminders and desk.settings_health["reminders"].valid
         else None,
-    )
+    }
     previous = entry.data.get(KEY)
     if (
         not fresh

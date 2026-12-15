@@ -90,16 +90,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         else:
             # A persisted release loads its entities without waiting for the desk.
             await coordinator.async_start_released()
-        if connect_in_background:
-            if (
-                registered is not None
-                and registered.name
-                and CONF_NAME not in entry.data
-                and entry.title.upper() in (DEFAULT_NAME, coordinator.address.upper())
-            ):
-                coordinator.name = registered.name
-        else:
+        if not connect_in_background:
             coordinator.async_repair_title()
+        elif (
+            registered is not None
+            and registered.name
+            and CONF_NAME not in entry.data
+            and entry.title.upper() in (DEFAULT_NAME, coordinator.address.upper())
+        ):
+            coordinator.name = registered.name
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         entry.async_on_unload(
             bluetooth.async_register_callback(

@@ -951,7 +951,8 @@ async def test_quiet_restart_restores_without_radio(hass, request_kind):
         c.async_recover_from_advertisement(None, None)
         await tick(hass, 601)
         assert c.idle_released
-        assert not lookup.called and not connect.called
+        lookup.assert_not_called()
+        connect.assert_not_called()
         restored = hass.states.get(HEIGHT)
         if request_kind in ("missing", "invalid"):
             assert restored.state == "unavailable"
@@ -1035,7 +1036,9 @@ async def test_snapshot_rejects_bad_groups_and_ignores_motion(hass):
             data={**entry.data, KEY: {**saved, "memories": None, "reminders": None}},
         )
         state, groups, stamp = restore(entry)
-        assert not groups and stamp and state.height_cm
+        assert not groups
+        assert stamp
+        assert state.height_cm
         with patch.object(c, "async_refresh"):
             c.last_update_success = False
             with pytest.raises(HomeAssistantError):

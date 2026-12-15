@@ -82,7 +82,7 @@ async def test_categories_registry_identity_and_optional_diagnostics(hass):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         entries = er.async_entries_for_config_entry(registry, entry.entry_id)
-        assert len(entries) == 33
+        assert len(entries) == 34
         selects = [item for item in entries if item.domain == "select"]
         assert {item.unique_id for item in selects} == {
             f"{ADDRESS}_reminder_profile",
@@ -120,6 +120,7 @@ async def test_categories_registry_identity_and_optional_diagnostics(hass):
         # Keep connected is a configuration control the owner enables on purpose.
         assert by_key["keep_connected"].entity_category == EntityCategory.CONFIG
         assert by_key["keep_connected"].disabled_by is not None
+        assert by_key["idle_disconnect"].entity_category == EntityCategory.CONFIG
         for key in ("reminder_1_sitting_time", "reminder_1_standard_time"):
             assert by_key[key].entity_category == EntityCategory.CONFIG
             assert by_key[key].disabled_by == er.RegistryEntryDisabler.INTEGRATION

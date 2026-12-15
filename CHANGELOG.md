@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.0-rc.2
+
+- Enable **Disconnect after 5 minutes idle** to release Bluetooth while stationary. The option defaults to off. Readings stay visible with `stale: true` during idle release.
+- Target and memory commands can reconnect for up to 20 seconds. Stop cancels a pending command. Failed commands are never replayed.
+- Test under supervision. Idle release can hide local panel adjustments until reconnection. Panel sleep, long-term availability and physical stopping behavior depend on hardware.
+
 ## 0.2.0-rc.1
 
 This release candidate improves automatic Bluetooth recovery and keeps the last measured values visible while the desk is offline.

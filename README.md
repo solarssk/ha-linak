@@ -75,6 +75,7 @@ Bluetooth notifications update height. The integration reads settings on connect
 - ⏱️ **Profile 1 sitting time** (`number`): optional 1–60 whole-minute input for an inactive profile, disabled by default
 - ⏱️ **Profile 1 standing time** and **Profile 2–3 sitting/standing time** (`number`): optional 1–60-minute inputs, disabled by default
 - ↩️ **Profile 1: use standard time** (`button`): optional, disabled by default; set only its sitting time to 55 minutes, not a factory reset
+- **Disconnect after 5 minutes idle** (`switch`) Release Bluetooth when stationary. Travel requires a fresh reading.
 - 🔌 **Keep connected** (`switch`): release the Bluetooth connection on purpose, then reconnect when needed
 
 **Keep connected** is disabled by default. Enable it in the entity settings to show the switch. Turning the switch off stops automatic reconnection until you turn it on, including after a restart. During movement, it stops the desk first.

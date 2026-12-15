@@ -57,6 +57,11 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.address = entry.data[CONF_ADDRESS]
         self._ownership = asyncio.Lock()
         self._closed = False
+        self.idle_released = False
+        self.waking = False
+        self._wake_cancelled = False
+        self._idle_generation = 0
+        self._idle_cancel: Callable[[], None] | None = None
         self.disconnected_reading_groups: frozenset[str] | None = None
         self._recovery_needed = False
         self._recovery_task: asyncio.Task[None] | None = None
@@ -70,6 +75,117 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         if self.desk is not None:
             self.desk.changed = self._changed
             self.desk.device_callback = self._device
+
+    @property
+    def idle_enabled(self) -> bool:
+        return bool(self.config_entry and self.config_entry.data.get("idle_disconnect"))
+
+    async def async_set_idle(self, enabled: bool) -> None:
+        entry = self.config_entry
+        assert entry is not None
+        self.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, "idle_disconnect": enabled}
+        )
+        self._reset_idle()
+        if not enabled and self.idle_released and self.connection_wanted:
+            await self.async_set_connection_wanted(True)
+        self.async_update_listeners()
+
+    def _reset_idle(self) -> None:
+        self._idle_generation += 1
+        if self._idle_cancel:
+            self._idle_cancel()
+            self._idle_cancel = None
+        if (
+            self.idle_enabled
+            and self.connection_wanted
+            and not self._closed
+            and not self.idle_released
+            and self.desk
+            and self.desk.connected
+        ):
+            self._idle_cancel = async_call_later(self.hass, 300, self._async_idle)
+
+    async def _async_idle(self, _now: datetime) -> None:
+        generation = self._idle_generation
+        async with self._ownership:
+            if generation != self._idle_generation:
+                return
+            desk = self.desk
+            if (
+                not self.idle_enabled
+                or self._closed
+                or self.hass.is_stopping
+                or not self.connection_wanted
+                or not desk
+                or not desk.connected
+            ):
+                return
+            if (
+                not desk.can_idle
+                or self.waking
+                or self.operation.active
+                or not self.last_update_success
+            ):
+                self._reset_idle()
+                return
+            self.disconnected_reading_groups = frozenset(
+                k for k, v in desk.settings_health.items() if v.valid
+            )
+            self.idle_released = True
+            self._reset_connection_retry()
+            self._reset_idle()
+            try:
+                await desk.release()
+            except BleakError, ConnectionError, TimeoutError:
+                _LOGGER.warning("Unable to confirm idle disconnect")
+            finally:
+                self.last_update_success = False
+                self.async_update_listeners()
+
+    async def _async_wake(self, action: str) -> None:
+        assert self.desk is not None
+        deadline = monotonic() + 20
+        old_offset = self.data.offset_raw
+        old_memories = list(self.data.memories)
+        self.waking = True
+        self._wake_cancelled = False
+        self.async_update_listeners()
+        try:
+            async with asyncio.timeout(20), self._ownership:
+                if self._wake_cancelled or not self.connection_wanted or self._closed:
+                    raise UpdateFailed
+                self.desk.resume()
+                self.idle_released = False
+                await self.async_refresh()
+                if (
+                    self._wake_cancelled
+                    or monotonic() >= deadline
+                    or self._closed
+                    or self.hass.is_stopping
+                    or not self.connection_wanted
+                    or not self.last_update_success
+                    or not self.desk.can_idle
+                    or old_offset != self.data.offset_raw
+                    or (
+                        action == "memory"
+                        and (
+                            not self.desk.settings_health["memories"].valid
+                            or old_memories != self.data.memories
+                        )
+                    )
+                ):
+                    raise UpdateFailed
+        except (TimeoutError, UpdateFailed) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="control_unavailable"
+            ) from err
+        finally:
+            self.waking = False
+            self._reset_idle()
+            self.async_update_listeners()
+            if self._can_recover():
+                self._schedule_connection_retry()
 
     @property
     def connection_wanted(self) -> bool:
@@ -109,10 +225,13 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         later one superseded does nothing.
         """
         assert self.config_entry is not None
+        self._wake_cancelled = True
         remember_connection(self.hass, self.config_entry, wanted)
         async with self._ownership:
             if self.connection_wanted != wanted:
                 return
+            self.idle_released = False
+            self._reset_idle()
             try:
                 if not wanted:
                     await self._release()
@@ -184,6 +303,15 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
 
     @callback
     def _changed(self) -> None:
+        if self.idle_released:
+            return
+        if self.idle_enabled and (
+            not self._idle_cancel
+            or self.operation.active
+            or not self.desk
+            or not self.desk.can_idle
+        ):
+            self._reset_idle()
         if self.desk is not None and self.desk.connected:
             self._reset_connection_retry()
             self.disconnected_reading_groups = None
@@ -265,7 +393,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     @callback
     def async_start_background_connection(self, entry: ConfigEntry) -> None:
         """Start the owned refresh after setup or loss of a runtime link."""
-        if self._recovery_task is not None:
+        if self._recovery_task is not None or self.idle_released or self.waking:
             return
         self._cancel_connection_retry()
         task = entry.async_create_background_task(
@@ -300,6 +428,8 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         entry = self.config_entry
         return (
             not self._closed
+            and not self.idle_released
+            and not self.waking
             and not self.hass.is_stopping
             and entry is not None
             and entry.state is ConfigEntryState.LOADED
@@ -433,6 +563,8 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
 
     async def _async_update_data(self) -> DeskState:
         self._require_connection_wanted()
+        if self.idle_released:
+            raise UpdateFailed("Idle Bluetooth connection")
         if self.desk is not None and self.desk.control_busy:
             if not self.desk.connected:
                 raise UpdateFailed("Desk disconnected during control cleanup")
@@ -448,6 +580,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             state = await desk.refresh(allow_partial_settings=True)
             await self._discard_if_released(desk)
             self.disconnected_reading_groups = None
+            self._reset_idle()
             self._validate_control_reference(state)
             self._update_device_identity()
             self._reset_connection_retry()
@@ -604,6 +737,21 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         await self._async_control("stop")
 
     async def _async_control(self, action: str, value: float | int = 0) -> None:
+        if action == "stop" and self.waking:
+            self._wake_cancelled = True
+            return
+        if self.waking:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="control_unavailable"
+            )
+        if (
+            self.idle_released
+            and action != "stop"
+            and self.controls is not None
+            and self.connection_wanted
+            and self.desk is not None
+        ):
+            await self._async_wake(action)
         if action != "stop" and has_idasen_conflict(self.hass, self.address):
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="idasen_conflict"
@@ -677,6 +825,8 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
 
     async def async_close(self) -> None:
         self._closed = True
+        self._wake_cancelled = True
+        self._reset_idle()
         await self._async_cancel_background_connection()
         await self.async_shutdown()
         if self.desk is not None:

@@ -1050,6 +1050,17 @@ class DeskClient:
         }
 
     @property
+    def can_idle(self) -> bool:
+        """Only release a stationary, fully initialized and unused session."""
+        return (
+            self.connected
+            and not self.control_busy
+            and not self._lock.locked()
+            and self.state.position is not None
+            and self.state.position.speed_raw == 0
+        )
+
+    @property
     def control_busy(self) -> bool:
         return (
             self._calibration_task is not None

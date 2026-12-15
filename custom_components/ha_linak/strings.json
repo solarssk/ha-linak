@@ -284,6 +284,9 @@
       }
     },
     "switch": {
+      "idle_disconnect": {
+        "name": "Disconnect after 5 minutes idle"
+      },
       "keep_connected": {
         "name": "Keep connected"
       }

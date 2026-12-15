@@ -739,7 +739,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
     async def async_stop(self) -> None:
         await self._async_control("stop")
 
-    async def _async_prepare_control(self, action: str) -> None:
+    async def _async_prepare_control(self, action: str) -> DeskClient:
         if self.waking:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="control_unavailable"
@@ -752,12 +752,6 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             and self.desk is not None
         ):
             await self._async_wake(action)
-
-    async def _async_control(self, action: str, value: float | int = 0) -> None:
-        if action == "stop" and self.waking:
-            self._wake_cancelled = True
-            return
-        await self._async_prepare_control(action)
         if action != "stop" and has_idasen_conflict(self.hass, self.address):
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="idasen_conflict"
@@ -770,16 +764,23 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="range_not_configured"
             )
+        return self.desk
+
+    async def _async_control(self, action: str, value: float | int = 0) -> None:
+        if action == "stop" and self.waking:
+            self._wake_cancelled = True
+            return
+        desk = await self._async_prepare_control(action)
         settings = self.controls
         backend = self.bluetooth_backend or "not_connected"
         try:
             if action == "stop":
-                await self.desk.stop()
+                await desk.stop()
             elif settings is not None:
                 if action == "memory":
-                    await self.desk.move_to_memory(int(value), settings)
+                    await desk.move_to_memory(int(value), settings)
                 else:
-                    await self.desk.move_to_cm(value, settings)
+                    await desk.move_to_cm(value, settings)
         except MotionStopped:
             # Intentional interruption is a normal control outcome. Failed Stop
             # cleanup raises an ordinary MotionError and remains visible.

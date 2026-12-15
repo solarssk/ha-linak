@@ -75,6 +75,7 @@ Powiadomienia Bluetooth aktualizują wysokość. Ustawienia są odczytywane przy
 - ⏱️ **Profil 1: czas siedzenia** (`number`): opcjonalne pole 1–60 pełnych minut dla nieaktywnego profilu, domyślnie wyłączone
 - ⏱️ **Profil 1: czas stania** i **Profil 2–3: czas siedzenia/stania** (`number`): opcjonalne pola 1–60 minut, domyślnie wyłączone
 - ↩️ **Profil 1: ustaw standardowy czas** (`button`): opcjonalny, domyślnie wyłączony; ustaw tylko czas siedzenia na 55 minut, bez resetu fabrycznego
+- **Odśwież odczyty** (`button`) Po restarcie w trybie bezczynności sprawdź wysokość bez poruszania biurkiem.
 - **Rozłącz po 5 minutach bezczynności** (`switch`) Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu.
 - 🔌 **Utrzymuj połączenie** (`switch`): celowo zwolnij połączenie Bluetooth i połącz się ponownie, gdy będzie potrzebne
 

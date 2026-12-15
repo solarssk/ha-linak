@@ -55,7 +55,7 @@ async def _async_first_refresh(coordinator: LinakCoordinator) -> None:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    if hass.state is not CoreState.running:
+    if hass.state is not CoreState.running and not entry.data.get("idle_disconnect"):
         # HA schedules ConfigEntryNotReady again on HOMEASSISTANT_STARTED.
         # Do not race adapter/proxy startup or block the bootstrap on radio I/O.
         raise ConfigEntryNotReady(
@@ -74,8 +74,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         and registered is not None
         and not has_idasen_conflict(hass, coordinator.address)
     )
+    quiet = (
+        coordinator.idle_enabled
+        and registered is not None
+        and coordinator.connection_wanted
+        and coordinator.desk is None
+    )
     try:
-        if connect_in_background:
+        if quiet:
+            coordinator.restore_idle()
+        elif connect_in_background:
             coordinator.async_start_disconnected()
         elif coordinator.connection_wanted:
             await _async_first_refresh(coordinator)
@@ -109,7 +117,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await coordinator.async_close()
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
-    if connect_in_background:
+    if connect_in_background and not quiet:
         coordinator.async_start_background_connection(entry)
     return True
 

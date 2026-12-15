@@ -251,7 +251,7 @@ async def test_a_released_start_restores_exactly_the_registered_slots(hass):
             assert hass.states.get(f"sensor.desk_stored_height_{slot}").state != (
                 "unavailable"
             )
-        assert len(hass.states.async_all("button")) == 5
+        assert len(hass.states.async_all("button")) == 6
         await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -269,7 +269,7 @@ async def test_a_persisted_release_survives_a_restart_without_touching_the_radio
         assert hass.states.get(SWITCH).state == "off"
         assert hass.states.get(CONNECTION).state == "off"
         # The entities the desk exposed before are real again, not restored stubs.
-        assert len(hass.states.async_all("button")) == 5
+        assert len(hass.states.async_all("button")) == 6
         for entity_id in (
             "button.desk_position_4",
             "sensor.desk_stored_height_4",
@@ -298,10 +298,10 @@ async def test_a_first_start_in_the_released_state_adds_stored_positions_later(h
         assert lookup.call_count == 0
         assert connect.call_count == 0
         assert hass.states.get(SWITCH).state == "off"
-        assert len(hass.states.async_all("button")) == 1
+        assert len(hass.states.async_all("button")) == 2
         assert hass.states.get("sensor.desk_stored_height_1") is None
         await switch(hass, "turn_on")
-        assert len(hass.states.async_all("button")) == 5
+        assert len(hass.states.async_all("button")) == 6
         assert hass.states.get("sensor.desk_stored_height_1").state != "unavailable"
         assert len(hass.states.async_all("sensor")) == 14
         await hass.config_entries.async_unload(entry.entry_id)
@@ -805,7 +805,10 @@ async def test_idle_failed_wake_no_replay(hass):
         with pytest.raises(HomeAssistantError):
             await c.async_move_to_cm(83)
         lookup.return_value = DEVICE
-        await c.async_refresh()
+        assert c.idle_released
+        await tick(hass, 301)
+        assert not c.desk.connected
+        await c.async_read_now()
         assert c.desk.connected
         assert len(motion_writes(fake)) == before
         await hass.config_entries.async_unload(entry.entry_id)
@@ -919,4 +922,122 @@ async def test_idle_rechecks_residual_speed(hass, outcome):
         else:
             assert desk.connected == (outcome != "stationary")
         assert len(motion_writes(fake)) == before
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "request_kind", ["read", "target", "memory", "missing", "invalid"]
+)
+async def test_quiet_restart_restores_without_radio(hass, request_kind):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (lookup, connect):
+        await start(hass, entry)
+        old = hass.states.get(HEIGHT)
+        assert old.attributes["last_measured_at"]
+        before = len(motion_writes(fake))
+        await hass.config_entries.async_unload(entry.entry_id)
+        if request_kind in ("missing", "invalid"):
+            data = dict(entry.data)
+            snap = data.pop("idle_snapshot_v1")
+            if request_kind == "invalid":
+                data["idle_snapshot_v1"] = {**snap, "position": -1}
+            hass.config_entries.async_update_entry(entry, data=data)
+        fake.position += 500
+        lookup.reset_mock()
+        connect.reset_mock()
+        await start(hass, entry)
+        c = entry.runtime_data
+        c.async_recover_from_advertisement(None, None)
+        await tick(hass, 601)
+        assert c.idle_released
+        assert not lookup.called and not connect.called
+        restored = hass.states.get(HEIGHT)
+        if request_kind in ("missing", "invalid"):
+            assert restored.state == "unavailable"
+        else:
+            assert restored.state == old.state
+            assert restored.attributes["stale"]
+            assert (
+                restored.attributes["last_measured_at"]
+                == old.attributes["last_measured_at"]
+            )
+            assert hass.states.get("sensor.desk_stored_height_1").state != "unavailable"
+        if request_kind in ("target", "memory"):
+            with (
+                patch.object(DeskClient, "move_to_cm") as target,
+                patch.object(DeskClient, "move_to_memory") as memory,
+            ):
+                if request_kind == "target":
+                    await c.async_move_to_cm(83)
+                    target.assert_awaited_once()
+                else:
+                    await c.async_move_to_memory(0)
+                    memory.assert_awaited_once()
+        else:
+            await hass.services.async_call(
+                "button",
+                "press",
+                {"entity_id": "button.desk_refresh_readings"},
+                blocking=True,
+            )
+        assert connect.call_count == 1
+        assert len(motion_writes(fake)) == before
+        new = hass.states.get(HEIGHT)
+        assert not new.attributes["stale"]
+        assert float(new.state) == float(old.state) + 5
+        if request_kind == "read":
+            assert new.attributes["offline_height_delta_cm"] == 5
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_quiet_manual_release_and_failed_refresh(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (lookup, _):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await c.async_read_now()
+        await tick(hass, 301)
+        lookup.return_value = None
+        with pytest.raises(HomeAssistantError):
+            await c.async_read_now()
+        assert c.idle_released
+        await switch(hass, "turn_off")
+        with pytest.raises(HomeAssistantError):
+            await c.async_read_now()
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_snapshot_rejects_bad_groups_and_ignores_motion(hass):
+    from custom_components.ha_linak.snapshot import KEY, restore
+
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        saved = entry.data[KEY]
+        c.desk.state.position = PositionSample(fake.position + 200, 3)
+        c._remember_idle()
+        assert entry.data[KEY] == saved
+        for changes in (
+            {"address": "other"},
+            {"reminders": [1]},
+            {"memories": [0] * 5},
+        ):
+            hass.config_entries.async_update_entry(
+                entry, data={**entry.data, KEY: {**saved, **changes}}
+            )
+            assert restore(entry)[2] is None
+        hass.config_entries.async_update_entry(
+            entry,
+            data={**entry.data, KEY: {**saved, "memories": None, "reminders": None}},
+        )
+        state, groups, stamp = restore(entry)
+        assert not groups and stamp and state.height_cm
+        with patch.object(c, "async_refresh"):
+            c.last_update_success = False
+            with pytest.raises(HomeAssistantError):
+                await c.async_read_now()
         await hass.config_entries.async_unload(entry.entry_id)

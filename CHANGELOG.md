@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.2.0-rc.3
+
+Desks using idle disconnect can now restart offline and show their last stationary readings without opening Bluetooth.
+
+### ⚠️ Before you update
+
+- Restart Home Assistant after installation. Press **Refresh readings** once to seed the local snapshot if no readings are available.
+
+### 🔧 Improvements
+
+- Restore height, offset, valid stored positions and reminder readings with `stale: true`. Show the measurement timestamp and compare height on reconnection.
+- Refresh without travel or request a target or preset with fresh validation. An unsuccessful idle wake waits for another request.
+
+### 📌 Known limitations
+
+- Local adjustments while disconnected are only observable on a successful read. The time of an adjustment and intermediate heights are unknown.
+
 ## 0.2.0-rc.2
 
 The integration can release Bluetooth between requests while keeping the last readings visible.

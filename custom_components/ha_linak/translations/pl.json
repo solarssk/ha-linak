@@ -264,6 +264,9 @@
       }
     },
     "button": {
+      "read_now": {
+        "name": "Odśwież odczyty"
+      },
       "stop": {
         "name": "Stop"
       },

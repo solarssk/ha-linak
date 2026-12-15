@@ -65,6 +65,12 @@ Domyślnie opcja jest wyłączona. Gdy biurko stoi przez pięć minut, integracj
 
 Polecenie ustawienia wysokości lub wyboru pamięci czeka do 20 sekund na nowe odczyty. Przez ten czas obserwuj biurko. Podczas ponownego łączenia Stop tylko anuluje oczekujące polecenie. Nie wysyła sygnału zatrzymania do biurka. Ruch rozpoczęty na panelu zatrzymaj na panelu. Zmiana kalibracji lub zapisanych pozycji może wymagać ponownego wyboru. Nieudana próba nie uruchomi ruchu później. Ręczne wyłączenie opcji **Utrzymuj połączenie** blokuje również łączenie na żądanie.
 
+## Odśwież odczyty
+
+W trybie bezczynności po restarcie HA pokazuje ostatnią zapisaną wysokość, przesunięcie, pozycje i ustawienia przypomnień bez otwierania połączenia. Atrybut `last_measured_at` wskazuje czas pomiaru, a `stale: true` oznacza, że wysokość mogła się zmienić. Przy pierwszym użyciu naciśnij **Odśwież odczyty**, aby zapisać pomiar bez ruchu. Internet nie jest potrzebny do odczytu przez lokalny Bluetooth.
+
+Po ponownym połączeniu `offline_height_delta_cm` pokazuje różnicę w centymetrach względem zapamiętanej wysokości. HA nie zna czasu zmiany ani pozycji pośrednich. Ręczne wyłączenie połączenia blokuje odświeżanie.
+
 ## Utrzymuj połączenie
 
 Encja **Utrzymuj połączenie** jest domyślnie wyłączona w rejestrze. Po jej włączeniu możesz użyć przełącznika do zwolnienia połączenia:

@@ -768,6 +768,9 @@ async def test_idle_switch_busy_manual_release_and_memory(hass):
             "switch", "turn_on", {"entity_id": idle}, blocking=True
         )
         async with c.desk._lock:
+            timer = c._idle_cancel
+            c._changed()
+            assert c._idle_cancel is not timer
             await tick(hass, 301)
         assert c.desk.connected
         await tick(hass, 301)
@@ -804,4 +807,75 @@ async def test_idle_failed_wake_no_replay(hass):
         await c.async_refresh()
         assert c.desk.connected
         assert len(motion_writes(fake)) == before
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_idle_ownership_races_and_stale_callbacks(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await c._async_idle(dt_util.utcnow())
+        assert c.desk.connected
+        await c.async_set_idle(True)
+        async with c._ownership:
+            delayed = asyncio.create_task(c._async_idle(dt_util.utcnow()))
+            await asyncio.sleep(0)
+            c._reset_idle()
+        await delayed
+        assert c.desk.connected
+        c._changed()
+        release = c.desk.release
+
+        async def late_failure():
+            await release()
+            raise TimeoutError
+
+        with patch.object(c.desk, "release", late_failure):
+            await tick(hass, 301)
+        assert c.idle_released
+        c._changed()
+        await c.async_refresh()
+        assert not c.desk.connected
+        async with c._ownership:
+            wake = asyncio.create_task(c.async_move_to_cm(83))
+            await asyncio.sleep(0)
+            assert c.waking
+            with pytest.raises(HomeAssistantError):
+                await c.async_move_to_memory(0)
+            await c.async_stop()
+        with pytest.raises(HomeAssistantError):
+            await wake
+        assert not c.desk.connected
+        assert not c.waking
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("reason", ["timeout", "offset", "memory"])
+async def test_idle_rejects_late_or_changed_reference(hass, reason):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        refresh = c.async_refresh
+
+        async def changed():
+            if reason == "timeout":
+                raise TimeoutError
+            await refresh()
+            if reason == "offset":
+                c.data.offset_raw += 1
+            else:
+                c.data.memories = []
+
+        with (
+            patch.object(c, "async_refresh", changed),
+            patch.object(c.desk, "move_to_memory") as move,
+        ):
+            with pytest.raises(HomeAssistantError):
+                await c.async_move_to_memory(0)
+            move.assert_not_called()
         await hass.config_entries.async_unload(entry.entry_id)

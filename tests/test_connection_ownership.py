@@ -1180,10 +1180,13 @@ async def test_idle_time_is_local_persistent_and_measured(hass):
         await tick(hass, 901)
         assert c.idle_released
         await change(1)
-        assert c.idle_released and connect.call_count == 1
+        assert c.idle_released
+        assert connect.call_count == 1
         await hass.config_entries.async_reload(entry.entry_id)
         c = entry.runtime_data
-        assert c.idle_minutes == 1 and c.idle_released and connect.call_count == 1
+        assert c.idle_minutes == 1
+        assert c.idle_released
+        assert connect.call_count == 1
         await c.async_read_now()
         attrs = hass.states.get(CONNECTION).attributes
         assert attrs["waking"] is False
@@ -1229,7 +1232,8 @@ async def test_active_scan_only_on_explicit_idle_wake(hass, outcome):
             if outcome == "cancelled":
                 with pytest.raises(HomeAssistantError):
                     await c.async_read_now()
-                assert c.idle_released and connect.call_count == 1
+                assert c.idle_released
+                assert connect.call_count == 1
             else:
                 async with asyncio.timeout(2):
                     await c.async_read_now()

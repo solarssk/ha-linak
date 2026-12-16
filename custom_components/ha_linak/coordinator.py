@@ -279,6 +279,21 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         )
         await self.async_refresh()
 
+    def _record_wake(self, started: float, outcome: str) -> None:
+        self.last_wake = {
+            "last_wake_result": "cancelled" if self._wake_cancelled else outcome,
+            "last_wake_seconds": round(monotonic() - started, 3),
+        }
+        if (
+            self.desk is not None
+            and self.desk.link_started_at >= started
+            and self.desk.link_ready_at is not None
+        ):
+            self.last_wake["last_connect_seconds"] = round(
+                self.desk.link_ready_at - self.desk.link_started_at,
+                3,
+            )
+
     async def _async_wake(self, action: str) -> None:
         started = monotonic()
         deadline = started + 20
@@ -321,19 +336,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 translation_domain=DOMAIN, translation_key="control_unavailable"
             ) from err
         finally:
-            self.last_wake = {
-                "last_wake_result": "cancelled" if self._wake_cancelled else outcome,
-                "last_wake_seconds": round(monotonic() - started, 3),
-            }
-            if (
-                self.desk is not None
-                and self.desk.link_started_at >= started
-                and self.desk.link_ready_at is not None
-            ):
-                self.last_wake["last_connect_seconds"] = round(
-                    self.desk.link_ready_at - self.desk.link_started_at,
-                    3,
-                )
+            self._record_wake(started, outcome)
             self.waking = False
             if (
                 self.idle_enabled

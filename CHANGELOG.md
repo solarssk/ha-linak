@@ -2,11 +2,23 @@
 
 ## Unreleased
 
+## 0.2.0-rc.5
+
+You can choose how long each desk stays connected between requests and see how much time a wake takes.
+
+### ⚠️ Before you update
+
+- Restart Home Assistant after installation. The existing idle switch is now called **Disconnect when idle**. Its unique ID and your on/off setting stay the same.
+
 ### 🔧 Improvements
 
 - Request a short active scan on HA scanners in Auto mode when waking a disconnected desk. Fixed adapter choices still apply to the connection.
 - Set **Bluetooth idle timeout** per desk from 1 to 120 minutes. The default stays at five minutes. Longer sessions avoid repeated connection delays between requests and may keep the display on longer.
 - Check **Connection** for the most recent wake result and elapsed time, including the Bluetooth connection phase when available.
+
+### 📌 Known limitations
+
+- Active scanning can help discover a sleeping panel, but a cold connection can still approach the 20-second wake deadline. A longer idle timeout helps only while the link stays open.
 
 ## 0.2.0-rc.4
 

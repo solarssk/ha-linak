@@ -214,7 +214,7 @@ HA poniżej 2026.11.0 również tu nie jest wspierany. Minimum w `hacs.json` jes
 
 ## 🔌 Konfiguracja
 
-Podczas dodawania biurka lub w **Konfiguruj → Adapter Bluetooth** wybierz **Auto**, aby Home Assistant dobierał połączenie. Możesz też wskazać konkretny adapter lub aktywne proxy. Jeśli wybrany adapter nie odbiera sygnału biurka, wróć do **Auto**. Zmiana adaptera może wymagać ponownego parowania.
+Podczas dodawania biurka lub w **Konfiguruj → Adapter Bluetooth** wybierz **Auto**, aby Home Assistant dobierał połączenie. Po bezczynności tryb Auto w pierwszej kolejności wybiera adapter, na którym BlueZ pamięta parowanie z biurkiem. Przy ponowieniu trasę wybiera Home Assistant. Możesz też wskazać konkretny adapter lub aktywne proxy. Jeśli wybrany adapter nie odbiera sygnału biurka, wróć do **Auto**. Zmiana adaptera może wymagać ponownego parowania.
 
 **Przed powrotem do RC.3** zapisz nazwę i identyfikator wybranego adaptera. Gdy blat stoi, wyłącz **Utrzymuj połączenie** i sprawdź, czy biurko jest rozłączone. Jeśli przełącznik jest ukryty, włącz encję w jej ustawieniach. W RC.3 pozostaw przełącznik wyłączony. Ta wersja sama wybiera radio, a zapis zakresu wysokości może usunąć wybór adaptera. Po ponownej instalacji RC.4 sprawdź lub ustaw adapter w **Konfiguruj → Adapter Bluetooth**. Dopiero wtedy włącz połączenie i sprawdź w logu Bluetooth, przez który adapter łączy się biurko.
 

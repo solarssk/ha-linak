@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.0-rc.7
+
+- Prefer a bonded Bluetooth adapter for the first idle wake attempt in Auto mode.
+
 ## 0.2.0-rc.6
 
 - Retry a timed-out Bluetooth connection once during idle wake, within the existing 20-second deadline.

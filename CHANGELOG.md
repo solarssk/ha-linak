@@ -8,7 +8,7 @@ Desks using idle disconnect can now restart offline and show their last stationa
 
 ### ⚠️ Before you update
 
-- Restart Home Assistant after installation. Press **Refresh readings** once to seed the local snapshot if no readings are available.
+- Restart Home Assistant after installation. If you previously turned off **Keep connected**, turn it on first to reconnect. Press **Refresh readings** once to seed the local snapshot if no readings are available.
 
 ### 🔧 Improvements
 

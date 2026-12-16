@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .client import DeskClient, DeskState
-from .protocol import PositionSample, StoredPosition, ReminderSettings
+from .protocol import decode_position, StoredPosition, ReminderSettings
 
 KEY = "idle_snapshot_v1"
 
@@ -36,7 +36,7 @@ def restore(entry: ConfigEntry) -> tuple[DeskState, frozenset[str], str | None]:
         if measured.tzinfo is None or raw["address"] != entry.data["address"]:
             raise ValueError
         state = DeskState(
-            position=PositionSample(_word(raw["position"]), 0),
+            position=decode_position(_word(raw["position"]).to_bytes(4, "little")),
             offset_raw=_word(raw["offset"]),
         )
         groups = set()

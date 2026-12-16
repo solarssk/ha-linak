@@ -1024,6 +1024,7 @@ async def test_snapshot_rejects_bad_groups_and_ignores_motion(hass):
         assert entry.data[KEY] == saved
         for changes in (
             {"address": "other"},
+            {"position": 0xFFFF},
             {"reminders": [1]},
             {"memories": [0] * 5},
         ):
@@ -1043,4 +1044,28 @@ async def test_snapshot_rejects_bad_groups_and_ignores_motion(hass):
             c.last_update_success = False
             with pytest.raises(HomeAssistantError):
                 await c.async_read_now()
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_failed_wake_retries_if_owner_selected_continuous_mode(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        before = len(motion_writes(fake))
+
+        async def change_mode():
+            assert c.waking
+            await c.async_set_idle(False)
+            raise TimeoutError
+
+        with patch.object(c, "async_refresh", change_mode):
+            with pytest.raises(HomeAssistantError):
+                await c.async_move_to_cm(83)
+        assert c._retry_cancel is not None
+        await tick(hass, 31)
+        assert c.desk.connected
+        assert len(motion_writes(fake)) == before
         await hass.config_entries.async_unload(entry.entry_id)

@@ -249,6 +249,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 self.idle_released = True
                 self._reset_connection_retry()
             self._reset_idle()
+            self._schedule_connection_retry()
             self.async_update_listeners()
 
     @property

@@ -213,6 +213,8 @@ HA poniżej 2026.11.0 również tu nie jest wspierany. Minimum w `hacs.json` jes
 
 ## 🔌 Konfiguracja
 
+Podczas dodawania biurka lub w **Konfiguruj → Adapter Bluetooth** wybierz **Auto**, aby Home Assistant dobierał połączenie. Możesz też wskazać konkretny adapter lub aktywne proxy. Jeśli wybrany adapter nie odbiera sygnału biurka, wróć do **Auto**. Zmiana adaptera może wymagać ponownego parowania.
+
 W Home Assistant integracja nazywa się **LINAK**. Jej wewnętrzna domena pozostaje `ha_linak`.
 
 1. Zamknij aplikację telefonu. Wyłącz integrację IKEA Idasen Desk, jeśli używa tego samego biurka. LINAK wykrywa włączony wpis IKEA dla tego samego biurka i wyjaśnia, jak rozwiązać konflikt, zachowując jego konfigurację.

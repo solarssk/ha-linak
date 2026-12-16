@@ -113,6 +113,8 @@ Prepare these before installation:
 5. Open **Settings → Devices & services → Add integration**, search for **LINAK** and choose your desk. You can also use its discovery card.
 6. Follow the setup screens to name the desk, check its connection and configure the height range.
 
+During setup or under **Configure → Bluetooth adapter**, leave **Auto** selected for Home Assistant routing or choose a specific adapter or active proxy. If the selected adapter cannot reach the desk, switch back to **Auto**. Changing adapters may require pairing again.
+
 Choose **Monitoring only** in setup if you want readings without preparing movement controls. You can add the measured height range later through **Configure**.
 
 Allow up to **60 seconds** for connection and another **10 seconds** to release a failed attempt. If setup fails, follow the displayed message and retry. [Manual installation](.github/README.md#installation).

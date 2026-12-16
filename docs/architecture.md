@@ -1,6 +1,6 @@
 # How the integration manages desk state and control
 
-LINAK is a native Home Assistant integration for HA 2026.11.0 or newer, installed through the built-in Marketplace or copied manually. Home Assistant owns discovery and adapter selection; one coordinator and one BLE client own each configured desk. The initial hardware target is DPG1C, not every LINAK actuator or product family.
+LINAK is a native Home Assistant integration for HA 2026.11.0 or newer, installed through the built-in Marketplace or copied manually. Home Assistant owns discovery and automatic adapter selection. One coordinator and one BLE client own each configured desk. The initial hardware target is DPG1C, not every LINAK actuator or product family.
 
 ## Component boundaries
 
@@ -112,7 +112,9 @@ A second target or calibration cannot compete with an active operation. Cancella
 
 ## Connection and recovery
 
-The [connection lifecycle](onboarding.md) defines authentication, setup transfer and retry. HA supplies current connectable device metadata; the integration does not force `hci0`, clear unrelated bonds or choose a proxy by name.
+The [connection lifecycle](onboarding.md) defines authentication, setup transfer and retry. HA supplies current connectable device metadata. Auto delegates routing to HA. A fixed choice stores the scanner source in the entry options and restricts backend allocation to that source for this desk. It leaves other devices and existing bonds alone.
+
+Fixed routing uses two private habluetooth client hooks in `adapter.py`. The client checks for both before connecting. Missing hooks, missing reception and exhausted slots fail the request without selecting another radio. Verify both hooks and actual routing when upgrading HA.
 
 After an unexpected local BlueZ drop, allow one second for connectable advertising to resume before opening a new link. Five seconds after a recognized DPG session becomes ready, the integration asks the local BlueZ backend for a 60 ms connection interval, zero peripheral latency and a four-second supervision timeout. This can prevent brief radio gaps from ending a session, but may delay detection of a persistent loss. This optional request skips busy controls and proxies. It does not change application Stop deadlines or write a panel setting.
 

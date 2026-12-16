@@ -17,6 +17,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 
+from .adapter import ADAPTER, AUTO
 from .client import BLUETOOTH_BACKENDS, DeskClient, DeskState, backend_category
 from .connection_intent import remember_connection, wants_connection
 from .const import DOMAIN
@@ -54,6 +55,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             name=entry.title,
             config_entry=entry,
         )
+        self.adapter = entry.options.get(ADAPTER, AUTO)
         self.controls = ControlSettings.from_options(dict(entry.options))
         self.address = entry.data[CONF_ADDRESS]
         self._ownership = asyncio.Lock()
@@ -684,6 +686,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self.desk = DeskClient(device, self._changed, self._device)
         else:
             self.desk.device = device
+        self.desk.adapter = self.adapter
         return self.desk
 
     @callback

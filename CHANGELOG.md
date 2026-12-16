@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- Choose a local Bluetooth adapter or active proxy during setup or in **Configure → Bluetooth adapter**. Auto keeps Home Assistant routing. A fixed choice prevents fallback to another radio.
+
 ## 0.2.0-rc.3
 
 Desks using idle disconnect can now restart offline and show their last stationary readings without opening Bluetooth.

@@ -554,3 +554,81 @@ async def test_unused_handoff_expires_without_replaying_settings(hass, desk_tran
     assert take_session(hass, DEVICE.address) is None
     assert not desk_transport.is_connected
     assert not writes(desk_transport)
+
+
+async def test_fixed_adapter_and_auto_keep_travel_bounds(hass, desk_transport):
+    from types import SimpleNamespace
+    from custom_components.ha_linak.adapter import ADAPTER, AUTO
+
+    entry = await setup_calibration_entry(hass, desk_transport)
+    limits = dict(entry.options)
+    scanner = SimpleNamespace(name="Test proxy", source="office", connectable=True)
+    passive = SimpleNamespace(name="Passive", source="passive", connectable=False)
+    manager = hass.config_entries.options
+    for target, scanners in [("office", [scanner, passive]), (AUTO, [])]:
+        result = await manager.async_init(entry.entry_id)
+        assert "adapter" in result["menu_options"]
+        with patch(
+            "custom_components.ha_linak.config_flow.bluetooth.async_current_scanners",
+            return_value=scanners,
+        ):
+            form = await manager.async_configure(
+                result["flow_id"], {"next_step_id": "adapter"}
+            )
+        schema = form["data_schema"]
+        assert schema({})[ADAPTER] == entry.options.get(ADAPTER, AUTO)
+        assert [x["value"] for x in schema.schema[ADAPTER].config["options"]] == [
+            AUTO,
+            "office",
+        ]
+        result = await manager.async_configure(form["flow_id"], {ADAPTER: target})
+        assert result["type"] == "create_entry"
+        await hass.async_block_till_done()
+        assert entry.options == (
+            limits if target == AUTO else {**limits, ADAPTER: target}
+        )
+        assert entry.runtime_data.adapter == target
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_fixed_proxy_on_first_monitoring_connection(hass, desk_transport):
+    from types import SimpleNamespace
+    from custom_components.ha_linak.adapter import ADAPTER, fixed_client
+    from custom_components.ha_linak.const import DOMAIN
+    from custom_components.ha_linak.protocol import SERVICE_UUID
+    from test_calibration import ADDRESS
+
+    scanner = SimpleNamespace(name="Test proxy", source="office", connectable=True)
+    info = SimpleNamespace(
+        address=ADDRESS,
+        name="Test desk",
+        device=DEVICE,
+        service_uuids=[SERVICE_UUID],
+        connectable=True,
+    )
+    flow = hass.config_entries.flow
+    with (
+        patch(
+            "custom_components.ha_linak.config_flow.bluetooth.async_discovered_service_info",
+            return_value=[info],
+        ),
+        patch(
+            "custom_components.ha_linak.config_flow.bluetooth.async_current_scanners",
+            return_value=[scanner],
+        ),
+        patch(
+            "custom_components.ha_linak.client.fixed_client", wraps=fixed_client
+        ) as select,
+    ):
+        result = await flow.async_init(DOMAIN, context={"source": "user"})
+        result = await flow.async_configure(
+            result["flow_id"], {"address": ADDRESS, ADAPTER: "office"}
+        )
+        result = await complete_progress(hass, result)
+        select.assert_called_once_with(ADDRESS, "office")
+        result = await flow.async_configure(
+            result["flow_id"], {"name": "Desk", "monitoring_only": True}
+        )
+        assert result["options"] == {ADAPTER: "office"}
+        await hass.async_block_till_done()
+        assert await hass.config_entries.async_unload(result["result"].entry_id)

@@ -18,6 +18,8 @@ from bleak.exc import (
 )
 from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
 
+from .adapter import AUTO, fixed_client
+
 from .calibration import (
     HeightCalibration,
     SettingRejected,
@@ -217,6 +219,7 @@ class DeskClient:
         self.device_name: str | None = None
         self.device = device
         self.device_callback = device_callback
+        self.adapter = AUTO
         self.stage = "idle"
         self._stage_at = monotonic()
         self.changed = changed
@@ -767,7 +770,9 @@ class DeskClient:
         # connected, pairing and reads retain the normal refresh deadline.
         async with asyncio.timeout(FIRST_RECONNECT_TIMEOUT if recovering else None):
             self.client = await establish_connection(
-                BleakClientWithServiceCache,
+                BleakClientWithServiceCache
+                if self.adapter == AUTO
+                else fixed_client(self.device.address, self.adapter),
                 self.device,
                 "LINAK desk",
                 disconnected_callback=self._disconnected,

@@ -18,6 +18,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector, device_registry as dr
 
+from .adapter import ADAPTER, AUTO
 from .client import (
     DeskClient,
     DeskState,
@@ -83,6 +84,27 @@ def _validation_error(error: Exception, stage: str) -> str:
     return "cannot_connect"
 
 
+def _adapter_field(hass: HomeAssistant, current: str = AUTO) -> dict[Any, Any]:
+    sources = {
+        s.source: s.name
+        for s in bluetooth.async_current_scanners(hass)
+        if s.connectable
+    }
+    if current != AUTO:
+        sources.setdefault(current, current)
+    labels = {AUTO: "Auto (Home Assistant)", **sources}
+    return {
+        vol.Optional(ADAPTER, default=current): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[
+                    selector.SelectOptionDict(value=k, label=v)
+                    for k, v in labels.items()
+                ]
+            )
+        )
+    }
+
+
 class LinakConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
@@ -94,6 +116,7 @@ class LinakConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._devices: dict[str, bluetooth.BluetoothServiceInfoBleak] = {}
         self._address: str | None = None
+        self._adapter = AUTO
         self._discovery_address: str | None = None
         self._name = DEFAULT_NAME
         self._user_named = False
@@ -131,6 +154,7 @@ class LinakConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="no_devices_found")
             await self.async_set_unique_id(address, raise_on_progress=False)
             self._abort_if_unique_id_configured()
+            self._adapter = user_input.get(ADAPTER, AUTO)
             self._address = address
             self._name = self._desk_name(self._devices[address])
             return await self.async_step_connect()
@@ -159,6 +183,7 @@ class LinakConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=vol.Schema(
                 {
+                    **_adapter_field(self.hass),
                     vol.Required(CONF_ADDRESS): selector.SelectSelector(
                         selector.SelectSelectorConfig(
                             options=[
@@ -169,7 +194,7 @@ class LinakConfigFlow(ConfigFlow, domain=DOMAIN):
                                 for address, info in self._devices.items()
                             ]
                         )
-                    )
+                    ),
                 }
             ),
         )
@@ -214,6 +239,7 @@ class LinakConfigFlow(ConfigFlow, domain=DOMAIN):
             self._session_cleanup = None
         if self._desk is None:
             self._desk = DeskClient(self._device(), lambda: None, self._device)
+            self._desk.adapter = self._adapter
         return self._desk
 
     def _keep_session(self) -> None:
@@ -512,7 +538,10 @@ class LinakConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(
             title=self._name,
             data={CONF_ADDRESS: self._address, CONF_NAME: self._name},
-            options={} if self._monitoring_only else self._pending_range,
+            options={
+                **({} if self._monitoring_only else (self._pending_range or {})),
+                **({ADAPTER: self._adapter} if self._adapter != AUTO else {}),
+            },
         )
 
 
@@ -528,8 +557,24 @@ class LinakOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(self, user_input=None) -> ConfigFlowResult:
         if user_input is not None:
             return await self.async_step_range(user_input)
-        options = ["name", "connect", "height", "range"]
+        options = ["name", "connect", "height", "range", "adapter"]
         return self.async_show_menu(step_id="init", menu_options=options)
+
+    async def async_step_adapter(self, user_input=None) -> ConfigFlowResult:
+        options = dict(self.config_entry.options)
+        if user_input is not None:
+            source = user_input.get(ADAPTER, AUTO)
+            if source == AUTO:
+                options.pop(ADAPTER, None)
+            else:
+                options[ADAPTER] = source
+            return self.async_create_entry(title="", data=options)
+        return self.async_show_form(
+            step_id="adapter",
+            data_schema=vol.Schema(
+                _adapter_field(self.hass, options.get(ADAPTER, AUTO))
+            ),
+        )
 
     # Named HA flow steps must be coroutines; renaming only updates HA registries.
     async def async_step_name(
@@ -625,7 +670,10 @@ class LinakOptionsFlow(OptionsFlowWithReload):
         if state is None:
             raise ConnectionError("A current height reading is required")
         self._calibration = None
-        self._pending_range = _range_options(user_input)
+        self._pending_range = {
+            **self.config_entry.options,
+            **_range_options(user_input),
+        }
         _validate_range(user_input, state)
 
     async def async_step_calibration_confirm(self, user_input=None) -> ConfigFlowResult:

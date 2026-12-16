@@ -213,6 +213,8 @@ HA below 2026.11.0 is unsupported here too. The minimum in `hacs.json` is checke
 
 ## 🔌 Configuration
 
+During setup or under **Configure → Bluetooth adapter**, leave **Auto** selected for Home Assistant routing or choose a specific adapter or active proxy. If the selected adapter cannot reach the desk, switch back to **Auto**. Changing adapters may require pairing again.
+
 Home Assistant lists the integration as **LINAK**. Its internal domain remains `ha_linak`.
 
 1. Close the phone app. Disable any IKEA Idasen Desk integration using the same desk. LINAK detects enabled IKEA entries for the same desk and explains how to resolve the conflict; it leaves their configuration unchanged.

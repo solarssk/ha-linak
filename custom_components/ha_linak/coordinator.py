@@ -26,7 +26,7 @@ from .client import (
     backend_category,
 )
 from .connection_intent import remember_connection, wants_connection
-from .const import DOMAIN
+from .const import DOMAIN, DEFAULT_IDLE_MINUTES, IDLE_MINUTES, MAX_IDLE_MINUTES
 from .control_settings import ControlSettings
 from .motion import MotionError, MotionFailure, MotionStopped
 from .naming import DEFAULT_NAME, desk_name
@@ -71,6 +71,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self._previous_height: float | None = None
         self.idle_released = False
         self.waking = False
+        self.last_wake: dict[str, float | str] = {}
         self._wake_cancelled = False
         self._idle_generation = 0
         self._idle_cancel: Callable[[], None] | None = None
@@ -144,6 +145,26 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             await self.async_set_connection_wanted(True)
         self.async_update_listeners()
 
+    @property
+    def idle_minutes(self) -> int:
+        assert self.config_entry is not None
+        return self.config_entry.data.get(IDLE_MINUTES, DEFAULT_IDLE_MINUTES)
+
+    @callback
+    def set_idle_minutes(self, minutes: float) -> None:
+        """Change only the host timer, without starting a BLE session."""
+        if not 1 <= minutes <= MAX_IDLE_MINUTES or int(minutes) != minutes:
+            raise ServiceValidationError("Expected whole minutes within the idle range")
+        entry = self.config_entry
+        assert entry is not None
+        if minutes == self.idle_minutes:
+            return
+        self.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, IDLE_MINUTES: int(minutes)}
+        )
+        self._reset_idle()
+        self.async_update_listeners()
+
     def _reset_idle(self) -> None:
         self._idle_generation += 1
         if self._idle_cancel:
@@ -157,7 +178,9 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             and self.desk
             and self.desk.connected
         ):
-            self._idle_cancel = async_call_later(self.hass, 300, self._async_idle)
+            self._idle_cancel = async_call_later(
+                self.hass, self.idle_minutes * 60, self._async_idle
+            )
 
     async def _async_idle(self, _now: datetime) -> None:
         generation = self._idle_generation
@@ -254,6 +277,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         deadline = started + 20
         old_offset = self.data.offset_raw
         old_memories = [m.position_raw for m in self.data.memories]
+        outcome = "cancelled"
         self.waking = True
         self._wake_cancelled = False
         self.async_update_listeners()
@@ -267,7 +291,9 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 await self._refresh_for_wake(deadline)
                 if not self._wake_valid(action, deadline, old_offset, old_memories):
                     raise UpdateFailed
+                outcome = "ready"
         except (TimeoutError, UpdateFailed) as err:
+            outcome = "timeout" if isinstance(err, TimeoutError) else "failed"
             _LOGGER.debug(
                 "LINAK wake failed action=%s stage=%s elapsed=%.3fs error=%s cancelled=%s",
                 action,
@@ -280,6 +306,19 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 translation_domain=DOMAIN, translation_key="control_unavailable"
             ) from err
         finally:
+            self.last_wake = {
+                "last_wake_result": "cancelled" if self._wake_cancelled else outcome,
+                "last_wake_seconds": round(monotonic() - started, 3),
+            }
+            if (
+                self.desk is not None
+                and self.desk.link_started_at >= started
+                and self.desk.link_ready_at is not None
+            ):
+                self.last_wake["last_connect_seconds"] = round(
+                    self.desk.link_ready_at - self.desk.link_started_at,
+                    3,
+                )
             self.waking = False
             if (
                 self.idle_enabled

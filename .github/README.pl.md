@@ -144,7 +144,8 @@ Suwak wybiera wysokość co 1 cm, wewnątrz zmierzonego zakresu. Aktualizuje si�
 | `number` | ⏱️ **Profil 1: czas stania**, **Profil 2–3: czas siedzenia/stania** | Encja wyłączona | Opcjonalne pola 1–60 minut dla nieaktywnego profilu, bez zmiany pozostałych pól |
 | `button` | ↩️ **Profil 1: ustaw standardowy czas** | Encja wyłączona | Ustaw tylko czas siedzenia na 55 minut, bez resetu fabrycznego |
 | `button` | **Odśwież odczyty** | Włączony | Po restarcie w trybie bezczynności sprawdź wysokość bez poruszania biurkiem. |
-| `switch` | **Rozłącz po 5 minutach bezczynności** | Wyłączony | Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu. Po zerwaniu połączenia podczas odczytu integracja może raz ponowić odczyt w ramach tych samych 20 sekund. Nie ponawia ruchu. |
+| `switch` | **Rozłącz po bezczynności** | Wyłączony | Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu. Po zerwaniu połączenia podczas odczytu integracja może raz ponowić odczyt w ramach tych samych 20 sekund. Nie ponawia ruchu. |
+| `number` | **Czas bezczynności Bluetooth** | Włączony | Od 1 do 120 minut, domyślnie 5. Dłuższy czas pozwala ponownie użyć połączenia, ale panel może dłużej świecić. |
 | `switch` | 🔌 **Utrzymuj połączenie** | Encja wyłączona | Wyłącz przełącznik, aby zwolnić połączenie Bluetooth, lub włącz, aby połączyć się ponownie |
 
 Włącz encję **Utrzymuj połączenie** w jej ustawieniach, aby pokazać przełącznik. Gdy przełącznik jest wyłączony, integracja wstrzymuje odczyty i ponowne łączenie, również po restarcie. Wyłączenie podczas jazdy najpierw zatrzymuje biurko.

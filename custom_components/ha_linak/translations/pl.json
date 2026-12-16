@@ -265,6 +265,9 @@
       },
       "reminder_3_standing_time": {
         "name": "Profil 3: czas stania"
+      },
+      "idle_minutes": {
+        "name": "Czas bezczynności Bluetooth"
       }
     },
     "button": {
@@ -292,7 +295,7 @@
     },
     "switch": {
       "idle_disconnect": {
-        "name": "Rozłącz po 5 minutach bezczynności"
+        "name": "Rozłącz po bezczynności"
       },
       "keep_connected": {
         "name": "Utrzymuj połączenie"

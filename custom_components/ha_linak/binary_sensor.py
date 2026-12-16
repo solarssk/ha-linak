@@ -30,6 +30,10 @@ class LinakConnectionSensor(LinakEntity, BinarySensorEntity):
         return True
 
     @property
+    def extra_state_attributes(self) -> dict[str, float | str]:
+        return {"waking": self.coordinator.waking, **self.coordinator.last_wake}
+
+    @property
     def is_on(self) -> bool:
         desk = self.coordinator.desk
         return desk is not None and desk.connected

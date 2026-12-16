@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 🔧 Improvements
+
+- Set **Bluetooth idle timeout** per desk from 1 to 120 minutes. The default stays at five minutes. Longer sessions avoid repeated connection delays between requests and may keep the display on longer.
+- Check **Connection** for the most recent wake result and elapsed time, including the Bluetooth connection phase when available.
+
 ## 0.2.0-rc.4
 
 You can choose which Bluetooth adapter connects to each desk. If the connection drops while reading a sleeping desk, LINAK can retry the read before starting travel.

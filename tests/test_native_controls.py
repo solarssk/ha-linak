@@ -217,10 +217,19 @@ async def setup_entry(hass, options=None):
     return entry, fake
 
 
+def height_controls(hass):
+    """Distinguish movement from the host-only idle timer."""
+    return [
+        s
+        for s in hass.states.async_all("number")
+        if s.attributes.get("unit_of_measurement") == "cm"
+    ]
+
+
 async def test_existing_entry_gets_controls_and_stop_without_motion(hass):
     entry, fake = await setup_entry(hass)
-    assert len(hass.states.async_all("number")) == 1
-    assert hass.states.async_all("number")[0].state == "unavailable"
+    assert len(height_controls(hass)) == 1
+    assert height_controls(hass)[0].state == "unavailable"
     assert len(hass.states.async_all("button")) == 6
     stop = next(
         s for s in hass.states.async_all("button") if s.entity_id.endswith("_stop")
@@ -232,7 +241,7 @@ async def test_existing_entry_gets_controls_and_stop_without_motion(hass):
 
 async def test_native_number_buttons_and_service_errors(hass):
     entry, fake = await setup_entry(hass, OPTIONS)
-    numbers = hass.states.async_all("number")
+    numbers = height_controls(hass)
     assert len(numbers) == 1
     assert all(uuid == DPG_UUID for uuid, _ in fake.writes)
     target = numbers[0]
@@ -530,7 +539,7 @@ async def test_real_options_reload_sets_range_without_moving(hass):
         await hass.async_block_till_done()
         assert not first.is_connected
         assert all(uuid == DPG_UUID for uuid, _ in first.writes)
-        assert len(hass.states.async_all("number")) == 1
+        assert len(height_controls(hass)) == 1
         assert len(hass.states.async_all("button")) == 6
         assert all(uuid == DPG_UUID for uuid, _ in second.writes)
         assert await hass.config_entries.async_unload(entry.entry_id)
@@ -538,7 +547,7 @@ async def test_real_options_reload_sets_range_without_moving(hass):
 
 async def test_slider_follows_only_settled_physical_height(hass):
     entry, fake = await setup_entry(hass, OPTIONS)
-    target_id = hass.states.async_all("number")[0].entity_id
+    target_id = height_controls(hass)[0].entity_id
     fake.callbacks[HEIGHT_UUID](None, bytearray(struct.pack("<HH", 1600, 0)))
     await hass.async_block_till_done()
     assert hass.states.get(target_id).state == "82"
@@ -624,7 +633,7 @@ async def test_onboarding_collects_range_before_creating_entry(hass):
 async def test_stalled_move_preserves_measured_sensor_and_slider_height(hass):
     entry, fake = await setup_entry(hass, OPTIONS)
     fake.stall = True
-    target_id = hass.states.async_all("number")[0].entity_id
+    target_id = height_controls(hass)[0].entity_id
     before = entry.runtime_data.data.height_cm
     operation = asyncio.create_task(entry.runtime_data.async_move_to_cm(83))
     await fake.target_written.wait()
@@ -648,7 +657,7 @@ async def test_poll_during_disconnected_control_does_not_restore_availability(ha
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert not entry.runtime_data.last_update_success
-    assert all(s.state == "unavailable" for s in hass.states.async_all("number"))
+    assert all(s.state == "unavailable" for s in height_controls(hass))
     with pytest.raises(HomeAssistantError):
         await operation
     await hass.config_entries.async_unload(entry.entry_id)
@@ -958,7 +967,7 @@ async def test_slider_history_omits_intermediate_heights_and_keeps_live_sensor(h
     from pytest_homeassistant.common import async_fire_time_changed
 
     entry, fake = await setup_entry(hass, OPTIONS)
-    target_id = hass.states.async_all("number")[0].entity_id
+    target_id = height_controls(hass)[0].entity_id
     for position in (1500, 1600, 1700):
         fake.callbacks[HEIGHT_UUID](None, bytearray(struct.pack("<HH", position, 100)))
         await hass.async_block_till_done()
@@ -980,7 +989,7 @@ async def test_slider_cancels_pending_settlement_when_state_changes(hass, interr
     from pytest_homeassistant.common import async_fire_time_changed
 
     entry, fake = await setup_entry(hass, OPTIONS)
-    target_id = hass.states.async_all("number")[0].entity_id
+    target_id = height_controls(hass)[0].entity_id
     fake.callbacks[HEIGHT_UUID](None, bytearray(struct.pack("<HH", 1600, 0)))
     await hass.async_block_till_done()
     if interrupt == "movement":
@@ -1080,7 +1089,7 @@ async def test_mixed_control_burst_is_rejected_without_queued_writes(
 async def test_native_stop_interrupts_service_without_false_action_error(hass):
     entry, fake = await setup_entry(hass, OPTIONS)
     fake.stall = True
-    target = hass.states.async_all("number")[0]
+    target = height_controls(hass)[0]
     stop = next(
         s for s in hass.states.async_all("button") if s.entity_id.endswith("_stop")
     )

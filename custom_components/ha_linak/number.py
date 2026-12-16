@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import LinakEntity, LinakReminderEntity, whole_centimeters
 from .coordinator import LinakCoordinator
+from .const import IDLE_MINUTES, MAX_IDLE_MINUTES
 from .operation import OperationStatus
 from .protocol import PositionSample
 from .reminder_settings import MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES
@@ -26,6 +27,7 @@ async def async_setup_entry(  # NOSONAR(S7503) HA coroutine contract
     async_add_entities(
         [
             LinakTargetHeight(coordinator),
+            LinakIdleMinutes(coordinator, IDLE_MINUTES),
             *(
                 LinakReminderInterval(coordinator, profile, standing)
                 for profile in range(1, 4)
@@ -33,6 +35,29 @@ async def async_setup_entry(  # NOSONAR(S7503) HA coroutine contract
             ),
         ]
     )
+
+
+class LinakIdleMinutes(LinakEntity, NumberEntity):
+    """Set how long an idle link stays available for subsequent requests."""
+
+    _attr_mode = NumberMode.BOX
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+    _attr_native_step = 1
+    _attr_native_min_value = 1
+    _attr_native_max_value = MAX_IDLE_MINUTES
+    _attr_device_class = NumberDeviceClass.DURATION
+    _attr_entity_category = EntityCategory.CONFIG
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> int:
+        return self.coordinator.idle_minutes
+
+    async def async_set_native_value(self, value: float) -> None:
+        self.coordinator.set_idle_minutes(value)
 
 
 class LinakReminderInterval(LinakReminderEntity, NumberEntity):

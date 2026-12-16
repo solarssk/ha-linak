@@ -59,9 +59,11 @@ Przed kolejnym celem poczekaj na koniec ruchu albo naciśnij **Stop**. Polecenia
 
 Stop nie wymaga skonfigurowanego zakresu, ale potrzebuje gotowego połączenia. Wynik Operacji opisuje wykonanie polecenia, nie jest niezależnym dowodem fizycznego zatrzymania. **Utrata Bluetooth może uniemożliwić zdalny Stop.**
 
-## Rozłącz po 5 minutach bezczynności
+## Rozłącz po bezczynności
 
-Domyślnie opcja jest wyłączona. Gdy biurko stoi przez pięć minut, integracja zwalnia Bluetooth. Czujnik połączenia pokazuje brak połączenia. Ostatnie odczyty mają atrybut `stale: true`. Zmiany na panelu będą widoczne dopiero po połączeniu. Wyłączenie tej opcji przywraca stałe połączenie.
+**Czas bezczynności Bluetooth**. Od 1 do 120 minut, domyślnie 5. Dłuższy czas pozwala ponownie użyć połączenia, ale panel może dłużej świecić. Zmiana czasu uruchamia licznik od nowa przy aktywnym połączeniu. Nie wybudza odłączonego biurka. Po rozłączeniu radio nadal może potrzebować kilku sekund na połączenie. Czujnik **Połączenie** pokazuje czas ostatniej próby wybudzenia (`last_wake_seconds`), jej wynik (`last_wake_result`) i czas ostatniego udanego zestawienia BLE w tej próbie (`last_connect_seconds`), jeśli do niego doszło.
+
+Domyślnie opcja jest wyłączona. Gdy biurko stoi przez ustawiony czas, integracja zwalnia Bluetooth. Czujnik połączenia pokazuje brak połączenia. Ostatnie odczyty mają atrybut `stale: true`. Zmiany na panelu będą widoczne dopiero po połączeniu. Wyłączenie tej opcji przywraca stałe połączenie.
 
 Polecenie ustawienia wysokości lub wyboru pamięci czeka do 20 sekund na nowe odczyty. Przez ten czas obserwuj biurko. Podczas ponownego łączenia Stop tylko anuluje oczekujące polecenie. Nie wysyła sygnału zatrzymania do biurka. Ruch rozpoczęty na panelu zatrzymaj na panelu. Zmiana kalibracji lub zapisanych pozycji może wymagać ponownego wyboru. Nieudana próba nie uruchomi ruchu później. Ręczne wyłączenie opcji **Utrzymuj połączenie** blokuje również łączenie na żądanie.
 

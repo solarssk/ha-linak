@@ -1150,3 +1150,50 @@ async def test_idle_wake_replaces_dropped_transport_before_one_preset(hass):
             assert c.desk.connected
             assert not motion_writes(fake)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_idle_time_is_local_persistent_and_measured(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        number = er.async_get(hass).async_get_entity_id(
+            "number", DOMAIN, f"{ADDRESS}_idle_minutes"
+        )
+        assert float(hass.states.get(number).state) == 5
+
+        async def change(minutes):
+            await hass.services.async_call(
+                "number",
+                "set_value",
+                {"entity_id": number, "value": minutes},
+                blocking=True,
+            )
+
+        await change(15)
+        timer = c._idle_cancel
+        await change(15)
+        assert c._idle_cancel is timer
+        await tick(hass, 301)
+        assert c.desk.connected
+        await tick(hass, 901)
+        assert c.idle_released
+        await change(1)
+        assert c.idle_released and connect.call_count == 1
+        await hass.config_entries.async_reload(entry.entry_id)
+        c = entry.runtime_data
+        assert c.idle_minutes == 1 and c.idle_released and connect.call_count == 1
+        await c.async_read_now()
+        attrs = hass.states.get(CONNECTION).attributes
+        assert attrs["waking"] is False
+        assert attrs["last_wake_result"] == "ready"
+        assert 0 <= attrs["last_connect_seconds"] <= attrs["last_wake_seconds"]
+        await tick(hass, 61)
+        assert c.idle_released
+        for invalid in [0, 1.5, 121, float("nan")]:
+            with pytest.raises(HomeAssistantError):
+                c.set_idle_minutes(invalid)
+        assert c.idle_minutes == 1
+        assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)

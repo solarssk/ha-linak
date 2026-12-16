@@ -220,6 +220,8 @@ class DeskClient:
         self.device = device
         self.device_callback = device_callback
         self.adapter = AUTO
+        self.link_started_at = 0.0
+        self.link_ready_at: float | None = None
         self.stage = "idle"
         self._stage_at = monotonic()
         self.changed = changed
@@ -768,6 +770,8 @@ class DeskClient:
         self._set_stage("connection")
         # Bound only the first transport acquisition after link loss. Once
         # connected, pairing and reads retain the normal refresh deadline.
+        self.link_started_at = monotonic()
+        self.link_ready_at = None
         async with asyncio.timeout(FIRST_RECONNECT_TIMEOUT if recovering else None):
             self.client = await establish_connection(
                 BleakClientWithServiceCache
@@ -778,6 +782,7 @@ class DeskClient:
                 disconnected_callback=self._disconnected,
                 ble_device_callback=self.device_callback,
             )
+        self.link_ready_at = monotonic()
         _LOGGER.debug(
             "BLE session connected: backend=%s", backend_category(self.client)
         )

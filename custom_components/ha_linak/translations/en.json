@@ -265,6 +265,9 @@
       },
       "reminder_3_standing_time": {
         "name": "Profile 3 standing time"
+      },
+      "idle_minutes": {
+        "name": "Bluetooth idle timeout"
       }
     },
     "button": {
@@ -292,7 +295,7 @@
     },
     "switch": {
       "idle_disconnect": {
-        "name": "Disconnect after 5 minutes idle"
+        "name": "Disconnect when idle"
       },
       "keep_connected": {
         "name": "Keep connected"

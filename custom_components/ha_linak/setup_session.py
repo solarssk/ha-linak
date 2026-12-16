@@ -2,7 +2,7 @@
 
 import asyncio
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 
 from .client import DeskClient
@@ -20,20 +20,17 @@ def offer_session(hass: HomeAssistant, desk: DeskClient) -> None:
     address = desk.device.address
 
     @callback
-    def expire() -> None:
+    def expire(_event: Event | None = None) -> None:
         session = sessions.pop(address, None)
         if session is not None:
             session[1].cancel()
             session[2]()
             hass.async_create_task(_close(desk))
 
-    async def stop(_event):
-        expire()
-
     sessions[address] = (
         desk,
         hass.loop.call_later(HANDOFF_TIMEOUT, expire),
-        hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, stop),
+        hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, expire),
     )
 
 

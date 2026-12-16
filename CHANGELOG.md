@@ -9,6 +9,7 @@ You can choose which Bluetooth adapter connects to each desk. If the connection 
 ### ⚠️ Before you update
 
 - Restart Home Assistant after installation. Existing desks keep automatic routing unless you select a specific adapter. Changing radios may require pairing again.
+- Before rolling back to RC.3, record the fixed adapter, turn off **Keep connected** and confirm disconnection. RC.3 ignores the selection and saving a travel range can erase it. Stay disconnected until you reinstall RC.4 and verify the adapter. See the [rollback steps](docs/onboarding.md#rolling-back-a-fixed-adapter-to-rc3).
 
 ### ✨ New
 

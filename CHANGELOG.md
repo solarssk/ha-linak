@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.0-rc.6
+
+- Retry a timed-out Bluetooth connection once during idle wake, within the existing 20-second deadline.
+
 ## 0.2.0-rc.5
 
 You can choose how long each desk stays connected between requests and see how much time a wake takes.

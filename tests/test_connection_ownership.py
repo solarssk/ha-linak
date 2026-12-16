@@ -1244,3 +1244,31 @@ async def test_active_scan_only_on_explicit_idle_wake(hass, outcome):
         finally:
             done.set()
             await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("fails_again", [False, True])
+async def test_idle_transport_timeout_retries_before_one_preset(hass, fails_again):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+
+        async def unstable(*args, **kwargs):
+            if connect.call_count == 2 or fails_again:
+                raise TimeoutError
+            return fake.reconnect(*args, **kwargs)
+
+        connect.side_effect = unstable
+        with patch.object(c.desk, "move_to_memory") as move:
+            if fails_again:
+                with pytest.raises(HomeAssistantError):
+                    await c.async_move_to_memory(0)
+                move.assert_not_awaited()
+            else:
+                await c.async_move_to_memory(0)
+                move.assert_awaited_once()
+            assert connect.call_count == 3
+            assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)

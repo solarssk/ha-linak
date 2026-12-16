@@ -73,6 +73,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.waking = False
         self.last_wake: dict[str, float | str] = {}
         self._wake_cancelled = False
+        self._first_wake_connect = False
         self._idle_generation = 0
         self._idle_cancel: Callable[[], None] | None = None
         self.disconnected_reading_groups: frozenset[str] | None = None
@@ -257,13 +258,20 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             _LOGGER.debug("Optional wake scan failed: %s", type(err).__name__)
 
     async def _refresh_for_wake(self, deadline: float) -> None:
-        """Retry only a dropped read session, before dispatching any movement."""
-        await self.async_refresh()
+        """Reserve time for a second transport before dispatching any movement."""
+        self._first_wake_connect = True
+        try:
+            await self.async_refresh()
+        finally:
+            self._first_wake_connect = False
         error = self.last_exception
-        if (
-            self.last_update_success
-            or not isinstance(error, UpdateFailed)
-            or not isinstance(error.__cause__, DeskLinkLost)
+        if self.last_update_success or not isinstance(error, UpdateFailed):
+            return
+        cause = error.__cause__
+        if not isinstance(cause, DeskLinkLost) and not (
+            isinstance(cause, TimeoutError)
+            and self.desk is not None
+            and self.desk.stage == "connection"
         ):
             return
         if (
@@ -274,9 +282,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             or monotonic() >= deadline
         ):
             raise UpdateFailed
-        _LOGGER.debug(
-            "LINAK wake lost its read session, retrying within original deadline"
-        )
+        _LOGGER.debug("LINAK wake retrying transport within original deadline")
         await self.async_refresh()
 
     def _record_wake(self, started: float, outcome: str) -> None:
@@ -782,6 +788,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         else:
             self.desk.device = device
         self.desk.adapter = self.adapter
+        self.desk.wake_connect_timeout = 9 if self._first_wake_connect else None
         return self.desk
 
     @callback

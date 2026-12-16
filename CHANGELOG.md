@@ -4,6 +4,7 @@
 
 ### 🔧 Improvements
 
+- Request a short active scan on HA scanners in Auto mode when waking a disconnected desk. Fixed adapter choices still apply to the connection.
 - Set **Bluetooth idle timeout** per desk from 1 to 120 minutes. The default stays at five minutes. Longer sessions avoid repeated connection delays between requests and may keep the display on longer.
 - Check **Connection** for the most recent wake result and elapsed time, including the Bluetooth connection phase when available.
 

@@ -170,7 +170,7 @@ It shows what the integration is doing with the desk and how the last request en
 
 ### Disconnect when idle
 
-**Bluetooth idle timeout**. 1 to 120 minutes, default 5. A longer delay lets requests reuse the link and may keep the display lit longer. Changing the delay restarts the timer on an active link. It leaves a disconnected desk asleep. Connecting after release can still take several seconds. The **Connection** sensor reports the last wake duration (`last_wake_seconds`), outcome (`last_wake_result`) and the final BLE connection duration (`last_connect_seconds`) when a link was established in that attempt.
+**Bluetooth idle timeout**. 1 to 120 minutes, default 5. A longer delay lets requests reuse the link and may keep the display lit longer. On wake, the integration requests a brief active scan on all HA scanners in Auto mode. A fixed connection still uses the selected adapter. Changing the delay restarts the timer on an active link. It leaves a disconnected desk asleep. Connecting after release can still take several seconds. The **Connection** sensor reports the last wake duration (`last_wake_seconds`), outcome (`last_wake_result`) and the final BLE connection duration (`last_connect_seconds`) when a link was established in that attempt.
 
 This option defaults to off. After the configured time at rest the integration releases Bluetooth. Connection turns off and readings carry `stale: true`. Local panel adjustments remain invisible until reconnection. Turn this option off to restore continuous connectivity.
 

@@ -249,6 +249,13 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             and memories == [m.position_raw for m in self.data.memories]
         )
 
+    async def _scan_for_wake(self) -> None:
+        """Ask HA for one short AUTO scanner window, without blocking on its end."""
+        try:
+            await bluetooth.async_request_active_scan(self.hass, duration=8)
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Optional wake scan failed: %s", type(err).__name__)
+
     async def _refresh_for_wake(self, deadline: float) -> None:
         """Retry only a dropped read session, before dispatching any movement."""
         await self.async_refresh()
@@ -288,6 +295,14 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 if self.desk is not None:
                     self.desk.resume()
                 self.idle_released = False
+                # HA skips scanners already connecting. Let its scheduler start
+                # before requesting a slot, within the original wake deadline.
+                scan = self.hass.async_create_background_task(
+                    self._scan_for_wake(), "LINAK idle wake scan"
+                )
+                await asyncio.wait({scan}, timeout=0.2)
+                if self._wake_cancelled or self._closed or not self.connection_wanted:
+                    raise UpdateFailed
                 await self._refresh_for_wake(deadline)
                 if not self._wake_valid(action, deadline, old_offset, old_memories):
                     raise UpdateFailed

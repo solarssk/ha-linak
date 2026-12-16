@@ -1197,3 +1197,46 @@ async def test_idle_time_is_local_persistent_and_measured(hass):
         assert c.idle_minutes == 1
         assert not motion_writes(fake)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("outcome", ["error", "running", "cancelled"])
+async def test_active_scan_only_on_explicit_idle_wake(hass, outcome):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    done = asyncio.Event()
+
+    async def sweep(hass, duration):
+        assert duration == 8
+        if outcome == "error":
+            raise RuntimeError
+        if outcome == "cancelled":
+            await entry.runtime_data.async_stop()
+        else:
+            await done.wait()
+
+    with (
+        radio(fake) as (_, connect),
+        patch(
+            "homeassistant.components.bluetooth.async_request_active_scan",
+            side_effect=sweep,
+        ) as scan,
+    ):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        scan.assert_not_called()
+        try:
+            if outcome == "cancelled":
+                with pytest.raises(HomeAssistantError):
+                    await c.async_read_now()
+                assert c.idle_released and connect.call_count == 1
+            else:
+                async with asyncio.timeout(2):
+                    await c.async_read_now()
+                assert c.desk.connected
+                await c.async_read_now()
+            scan.assert_awaited_once()
+            assert not motion_writes(fake)
+        finally:
+            done.set()
+            await hass.config_entries.async_unload(entry.entry_id)

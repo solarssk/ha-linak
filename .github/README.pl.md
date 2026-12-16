@@ -145,7 +145,7 @@ Suwak wybiera wysokość co 1 cm, wewnątrz zmierzonego zakresu. Aktualizuje si�
 | `button` | ↩️ **Profil 1: ustaw standardowy czas** | Encja wyłączona | Ustaw tylko czas siedzenia na 55 minut, bez resetu fabrycznego |
 | `button` | **Odśwież odczyty** | Włączony | Po restarcie w trybie bezczynności sprawdź wysokość bez poruszania biurkiem. |
 | `switch` | **Rozłącz po bezczynności** | Wyłączony | Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu. Po zerwaniu połączenia podczas odczytu integracja może raz ponowić odczyt w ramach tych samych 20 sekund. Nie ponawia ruchu. |
-| `number` | **Czas bezczynności Bluetooth** | Włączony | Od 1 do 120 minut, domyślnie 5. Dłuższy czas pozwala ponownie użyć połączenia, ale panel może dłużej świecić. |
+| `number` | **Czas bezczynności Bluetooth** | Włączony | Od 1 do 120 minut, domyślnie 5. Dłuższy czas pozwala ponownie użyć połączenia, ale panel może dłużej świecić. Przy wybudzaniu integracja prosi HA o krótkie aktywne skanowanie na wszystkich skanerach w trybie Auto. Wybrany adapter połączenia pozostaje bez zmian. |
 | `switch` | 🔌 **Utrzymuj połączenie** | Encja wyłączona | Wyłącz przełącznik, aby zwolnić połączenie Bluetooth, lub włącz, aby połączyć się ponownie |
 
 Włącz encję **Utrzymuj połączenie** w jej ustawieniach, aby pokazać przełącznik. Gdy przełącznik jest wyłączony, integracja wstrzymuje odczyty i ponowne łączenie, również po restarcie. Wyłączenie podczas jazdy najpierw zatrzymuje biurko.

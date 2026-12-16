@@ -77,7 +77,7 @@ Powiadomienia Bluetooth aktualizują wysokość. Ustawienia są odczytywane przy
 - ↩️ **Profil 1: ustaw standardowy czas** (`button`): opcjonalny, domyślnie wyłączony; ustaw tylko czas siedzenia na 55 minut, bez resetu fabrycznego
 - **Odśwież odczyty** (`button`) Po restarcie w trybie bezczynności sprawdź wysokość bez poruszania biurkiem.
 - **Rozłącz po bezczynności** (`switch`) Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu. Po zerwaniu połączenia podczas odczytu integracja może raz ponowić odczyt w ramach tych samych 20 sekund. Nie ponawia ruchu.
-- **Czas bezczynności Bluetooth** (`number`) Od 1 do 120 minut, domyślnie 5. Dłuższy czas pozwala ponownie użyć połączenia, ale panel może dłużej świecić.
+- **Czas bezczynności Bluetooth** (`number`) Od 1 do 120 minut, domyślnie 5. Dłuższy czas pozwala ponownie użyć połączenia, ale panel może dłużej świecić. Przy wybudzaniu integracja prosi HA o krótkie aktywne skanowanie na wszystkich skanerach w trybie Auto. Wybrany adapter połączenia pozostaje bez zmian.
 - 🔌 **Utrzymuj połączenie** (`switch`): celowo zwolnij połączenie Bluetooth i połącz się ponownie, gdy będzie potrzebne
 
 **Utrzymuj połączenie** jest domyślnie wyłączone. Włącz tę encję w jej ustawieniach, aby pokazać przełącznik. Wyłączenie przełącznika wstrzymuje odczyty i ponowne łączenie, również po restarcie, do czasu jego włączenia. Podczas jazdy najpierw zatrzymuje biurko.

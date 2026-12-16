@@ -61,7 +61,7 @@ Stop nie wymaga skonfigurowanego zakresu, ale potrzebuje gotowego połączenia. 
 
 ## Rozłącz po bezczynności
 
-**Czas bezczynności Bluetooth**. Od 1 do 120 minut, domyślnie 5. Dłuższy czas pozwala ponownie użyć połączenia, ale panel może dłużej świecić. Zmiana czasu uruchamia licznik od nowa przy aktywnym połączeniu. Nie wybudza odłączonego biurka. Po rozłączeniu radio nadal może potrzebować kilku sekund na połączenie. Czujnik **Połączenie** pokazuje czas ostatniej próby wybudzenia (`last_wake_seconds`), jej wynik (`last_wake_result`) i czas ostatniego udanego zestawienia BLE w tej próbie (`last_connect_seconds`), jeśli do niego doszło.
+**Czas bezczynności Bluetooth**. Od 1 do 120 minut, domyślnie 5. Dłuższy czas pozwala ponownie użyć połączenia, ale panel może dłużej świecić. Przy wybudzaniu integracja prosi HA o krótkie aktywne skanowanie na wszystkich skanerach w trybie Auto. Wybrany adapter połączenia pozostaje bez zmian. Zmiana czasu uruchamia licznik od nowa przy aktywnym połączeniu. Nie wybudza odłączonego biurka. Po rozłączeniu radio nadal może potrzebować kilku sekund na połączenie. Czujnik **Połączenie** pokazuje czas ostatniej próby wybudzenia (`last_wake_seconds`), jej wynik (`last_wake_result`) i czas ostatniego udanego zestawienia BLE w tej próbie (`last_connect_seconds`), jeśli do niego doszło.
 
 Domyślnie opcja jest wyłączona. Gdy biurko stoi przez ustawiony czas, integracja zwalnia Bluetooth. Czujnik połączenia pokazuje brak połączenia. Ostatnie odczyty mają atrybut `stale: true`. Zmiany na panelu będą widoczne dopiero po połączeniu. Wyłączenie tej opcji przywraca stałe połączenie.
 

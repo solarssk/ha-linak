@@ -108,7 +108,7 @@ The name entered in the wizard belongs to HA, not the Bluetooth panel. Explicit 
 
 ## Connection and authentication
 
-Select **Auto (Home Assistant)** for normal routing. To test a single path, choose a local adapter or active proxy in the first form or under **Configure → Bluetooth adapter**. Only connectable scanners are offered. A previously selected offline scanner remains selectable by its identifier. Return to Auto to allow fallback.
+Select **Auto (Home Assistant)** for normal routing. After idle release, the first attempt prefers an adapter reporting a BlueZ bond with the desk. If the adapter disappears or has no free slot, Home Assistant selects another available route immediately. A retry also uses Home Assistant routing. To test a single path, choose a local adapter or active proxy in the first form or under **Configure → Bluetooth adapter**. Only connectable scanners are offered. A previously selected offline scanner remains selectable by its identifier. Return to Auto to allow fallback.
 
 Hearing advertisements does not guarantee a connection. Confirm the route in the HA Bluetooth connection log and verify a fresh height. Changing radios may require pairing on the new radio. The integration does not transfer or remove existing bonds.
 

@@ -114,7 +114,7 @@ Prepare these before installation:
 5. Open **Settings → Devices & services → Add integration**, search for **LINAK** and choose your desk. You can also use its discovery card.
 6. Follow the setup screens to name the desk, check its connection and configure the height range.
 
-During setup or under **Configure → Bluetooth adapter**, leave **Auto** selected for Home Assistant routing or choose a specific adapter or active proxy. If the selected adapter cannot reach the desk, switch back to **Auto**. Changing adapters may require pairing again.
+During setup or under **Configure → Bluetooth adapter**, leave **Auto** selected for Home Assistant routing or choose a specific adapter or active proxy. After idle release, Auto first tries an adapter with a saved BlueZ bond if available. Home Assistant selects the route on retry. If the selected adapter cannot reach the desk, switch back to **Auto**. Changing adapters may require pairing again.
 
 **Before rolling back to RC.3**, record the selected adapter name and identifier. With the desk stationary, turn off **Keep connected** and confirm the desk disconnects. If the switch is hidden, enable the entity in its settings. Leave the switch off throughout RC.3. That version selects a radio automatically and saving the travel range can erase the adapter choice. After reinstalling RC.4, verify or reselect the adapter in **Configure → Bluetooth adapter**. Only then turn **Keep connected** on and check the actual route in the Bluetooth log.
 

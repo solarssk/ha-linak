@@ -4,6 +4,7 @@ import asyncio
 import struct
 from contextlib import contextmanager
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from bleak.exc import BleakError
@@ -1255,13 +1256,26 @@ async def test_idle_transport_timeout_retries_before_one_preset(hass, fails_agai
         c = entry.runtime_data
         await tick(hass, 301)
 
+        path = SimpleNamespace(
+            scanner=SimpleNamespace(source="local"),
+            ble_device=SimpleNamespace(details={"props": {"Bonded": True}}),
+        )
+
         async def unstable(*args, **kwargs):
+            assert c.desk.allow_adapter_fallback
+            assert c.desk.adapter == ("local" if connect.call_count == 2 else "auto")
             if connect.call_count == 2 or fails_again:
                 raise TimeoutError
             return fake.reconnect(*args, **kwargs)
 
         connect.side_effect = unstable
-        with patch.object(c.desk, "move_to_memory") as move:
+        with (
+            patch(
+                "homeassistant.components.bluetooth.async_scanner_devices_by_address",
+                return_value=[path],
+            ),
+            patch.object(c.desk, "move_to_memory") as move,
+        ):
             if fails_again:
                 with pytest.raises(HomeAssistantError):
                     await c.async_move_to_memory(0)

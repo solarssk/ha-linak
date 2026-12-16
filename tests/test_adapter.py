@@ -48,3 +48,23 @@ def test_missing_hook_fails_closed():
     ):
         with pytest.raises(BleakError, match="unavailable"):
             fixed_client("desk", "office")
+
+
+@pytest.mark.parametrize("present", [True, False])
+def test_preferred_route_falls_back_when_unavailable(present):
+    manager = Mock()
+    path = SimpleNamespace(scanner=SimpleNamespace(source="local"), ble_device=object())
+    manager.async_scanner_devices_by_address.return_value = [path] if present else []
+    client = fixed_client("desk", "local", allow_fallback=True)
+    instance = object.__new__(client)
+    with (
+        patch.object(client, "_async_get_backend_for_ble_device", return_value=None),
+        patch.object(
+            client.__base__, "_async_get_best_available_backend_and_device"
+        ) as auto,
+    ):
+        assert (
+            instance._async_get_best_available_backend_and_device(manager)
+            is auto.return_value
+        )
+        auto.assert_called_once_with(manager)

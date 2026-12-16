@@ -767,6 +767,19 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 f"reason={_failure_reason(err)})"
             ) from err
 
+    def _wake_adapter(self) -> str:
+        """Prefer the bonded host on first wake, then let HA reassess routes."""
+        if self.adapter != AUTO or not self._first_wake_connect:
+            return self.adapter
+        for path in bluetooth.async_scanner_devices_by_address(self.hass, self.address):
+            details = path.ble_device.details
+            if (
+                isinstance(details, dict)
+                and details.get("props", {}).get("Bonded") is True
+            ):
+                return path.scanner.source
+        return AUTO
+
     async def _async_resolve_desk(self) -> DeskClient:
         """Reuse a live session or resolve current metadata for a new link."""
         # Discovery is needed for a new link, not for reads on a live session.
@@ -787,7 +800,8 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self.desk = DeskClient(device, self._changed, self._device)
         else:
             self.desk.device = device
-        self.desk.adapter = self.adapter
+        self.desk.adapter = self._wake_adapter()
+        self.desk.allow_adapter_fallback = self.adapter == AUTO
         self.desk.wake_connect_timeout = 9 if self._first_wake_connect else None
         return self.desk
 

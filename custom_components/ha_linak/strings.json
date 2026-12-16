@@ -264,6 +264,9 @@
       }
     },
     "button": {
+      "read_now": {
+        "name": "Refresh readings"
+      },
       "stop": {
         "name": "Stop"
       },

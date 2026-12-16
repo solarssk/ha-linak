@@ -26,6 +26,7 @@ from .naming import DEFAULT_NAME, desk_name
 from .protocol import ReminderClientInactive
 from .reminder_settings import InvalidReminderInterval, ReminderProfileActive
 from .operation import OperationStatus
+from .snapshot import remember, restore
 from .setup_session import take_session
 from .ownership import has_idasen_conflict
 
@@ -57,6 +58,9 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.address = entry.data[CONF_ADDRESS]
         self._ownership = asyncio.Lock()
         self._closed = False
+        self.measured_at: str | None = None
+        self.offline_delta: float | None = None
+        self._previous_height: float | None = None
         self.idle_released = False
         self.waking = False
         self._wake_cancelled = False
@@ -76,6 +80,46 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self.desk.changed = self._changed
             self.desk.device_callback = self._device
 
+    def restore_idle(self) -> None:
+        assert self.config_entry is not None
+        self.data, self.disconnected_reading_groups, self.measured_at = restore(
+            self.config_entry
+        )
+        self._previous_height = self.data.height_cm
+        self.idle_released = True
+        self.last_update_success = False
+
+    def _remember_idle(self, fresh: bool = False) -> None:
+        if not (
+            self.idle_enabled
+            and self.config_entry
+            and self.desk
+            and self.desk.connected
+        ):
+            return
+        measured = remember(self.hass, self.config_entry, self.desk, fresh)
+        if measured is None:
+            return
+        self.measured_at = measured
+        height = self.desk.state.height_cm
+        if self._previous_height is not None and height is not None:
+            self.offline_delta = round(height - self._previous_height, 2)
+            self._previous_height = None
+
+    async def async_read_now(self) -> None:
+        if not self.connection_wanted or self.waking:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="control_unavailable"
+            )
+        if self.idle_released:
+            await self._async_wake("read")
+        else:
+            await self.async_refresh()
+        if not self.last_update_success:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="control_unavailable"
+            )
+
     @property
     def idle_enabled(self) -> bool:
         return bool(self.config_entry and self.config_entry.data.get("idle_disconnect"))
@@ -86,6 +130,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.hass.config_entries.async_update_entry(
             entry, data={**entry.data, "idle_disconnect": enabled}
         )
+        self._remember_idle()
         self._reset_idle()
         if not enabled and self.idle_released and self.connection_wanted:
             await self.async_set_connection_wanted(True)
@@ -135,6 +180,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self.disconnected_reading_groups = frozenset(
                 k for k, v in desk.settings_health.items() if v.valid
             )
+            self._previous_height = desk.state.height_cm
             self.idle_released = True
             self._reset_connection_retry()
             self._reset_idle()
@@ -146,11 +192,36 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 self.last_update_success = False
                 self.async_update_listeners()
 
+    def _wake_valid(
+        self,
+        action: str,
+        deadline: float,
+        offset: int | None,
+        memories: list[int | None],
+    ) -> bool:
+        if (
+            self._wake_cancelled
+            or monotonic() >= deadline
+            or self._closed
+            or self.hass.is_stopping
+            or not self.connection_wanted
+            or not self.last_update_success
+            or self.desk is None
+        ):
+            return False
+        if action == "read":
+            return True
+        if not self.desk.can_idle or offset != self.data.offset_raw:
+            return False
+        return action != "memory" or (
+            self.desk.settings_health["memories"].valid
+            and memories == [m.position_raw for m in self.data.memories]
+        )
+
     async def _async_wake(self, action: str) -> None:
-        assert self.desk is not None
         deadline = monotonic() + 20
         old_offset = self.data.offset_raw
-        old_memories = list(self.data.memories)
+        old_memories = [m.position_raw for m in self.data.memories]
         self.waking = True
         self._wake_cancelled = False
         self.async_update_listeners()
@@ -158,26 +229,11 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             async with asyncio.timeout(20), self._ownership:
                 if self._wake_cancelled or not self.connection_wanted or self._closed:
                     raise UpdateFailed
-                self.desk.resume()
+                if self.desk is not None:
+                    self.desk.resume()
                 self.idle_released = False
                 await self.async_refresh()
-                if (
-                    self._wake_cancelled
-                    or monotonic() >= deadline
-                    or self._closed
-                    or self.hass.is_stopping
-                    or not self.connection_wanted
-                    or not self.last_update_success
-                    or not self.desk.can_idle
-                    or old_offset != self.data.offset_raw
-                    or (
-                        action == "memory"
-                        and (
-                            not self.desk.settings_health["memories"].valid
-                            or old_memories != self.data.memories
-                        )
-                    )
-                ):
+                if not self._wake_valid(action, deadline, old_offset, old_memories):
                     raise UpdateFailed
         except (TimeoutError, UpdateFailed) as err:
             raise HomeAssistantError(
@@ -185,10 +241,16 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             ) from err
         finally:
             self.waking = False
+            if (
+                self.idle_enabled
+                and self.connection_wanted
+                and not (self.desk and self.desk.connected)
+            ):
+                self.idle_released = True
+                self._reset_connection_retry()
             self._reset_idle()
+            self._schedule_connection_retry()
             self.async_update_listeners()
-            if self._can_recover():
-                self._schedule_connection_retry()
 
     @property
     def connection_wanted(self) -> bool:
@@ -322,6 +384,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self._reset_connection_retry()
             self.disconnected_reading_groups = None
             self._recovery_needed = False
+            self._remember_idle()
             self._validate_control_reference(self.desk.state)
             if self.last_update_success and self.data is not None:
                 # Publish the updated position without initiating a refresh.
@@ -587,6 +650,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             await self._discard_if_released(desk)
             self.disconnected_reading_groups = None
             self._reset_idle()
+            self._remember_idle(fresh=True)
             self._validate_control_reference(state)
             self._update_device_identity()
             self._reset_connection_retry()
@@ -752,7 +816,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             and action != "stop"
             and self.controls is not None
             and self.connection_wanted
-            and self.desk is not None
+            and self.data.height_cm is not None
         ):
             await self._async_wake(action)
         if action != "stop" and has_idasen_conflict(self.hass, self.address):

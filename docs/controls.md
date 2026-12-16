@@ -174,6 +174,12 @@ This option defaults to off. After five stationary minutes the integration relea
 
 A target or preset request waits up to 20 seconds for fresh readings. Stay with the desk during this delay. During reconnection, Stop only cancels the pending request. It sends no Stop command to the desk. Use the physical panel to stop movement started there. A calibration or preset change can require a new selection. Failed requests never run later. Turning **Keep connected** off manually also blocks on-demand connections.
 
+### Refresh readings
+
+With idle disconnect enabled, HA restores the last saved height, offset, presets and reminders without connecting. Check `last_measured_at` for the measurement time. When `stale: true`, the desk may have moved. Press **Refresh readings** to seed the first snapshot without travel. Local Bluetooth works without internet access.
+
+After reconnection, `offline_height_delta_cm` shows the difference in centimeters from the saved height. HA cannot determine the time of a change or intermediate positions. Manual release blocks refresh.
+
 ### Keep connected switch
 
 It is your choice to hold the desk's Bluetooth link. Use it to release the link on purpose, for example to rule out this integration during diagnostics.

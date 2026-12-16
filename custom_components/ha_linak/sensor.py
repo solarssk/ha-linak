@@ -91,8 +91,13 @@ class LinakSensor(LinakEntity, SensorEntity):
         return desk is not None and desk.settings_health[group].valid
 
     @property
-    def extra_state_attributes(self) -> dict[str, bool]:
-        return {"stale": not self.coordinator.last_update_success}
+    def extra_state_attributes(self) -> dict[str, object]:
+        c = self.coordinator
+        attrs: dict[str, object] = {"stale": not c.last_update_success}
+        if self.key == "height" and c.idle_enabled:
+            attrs["last_measured_at"] = c.measured_at
+            attrs["offline_height_delta_cm"] = c.offline_delta
+        return attrs
 
     @property
     def native_value(self):

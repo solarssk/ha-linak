@@ -68,9 +68,9 @@ Live height requires a validated connection and reference. Optional memories and
 
 | State | Source | On disconnect | Persistence |
 | --- | --- | --- | --- |
-| Position and speed word | Height reads and notifications | Height retains the last valid measurement with `stale: true` during unexpected link loss. Controls still require a live link. | Cached height is held in memory until reload or restart. No target or motion replay. |
+| Position and speed word | Height reads and notifications | Height retains the last valid measurement with `stale: true` during unexpected link loss. Controls still require a live link. | Idle mode persists stationary readings per entry. No target or motion replay. |
 | Offset | Required serialized reference read | Last read value stays visible with `stale: true` | Controls validate a fresh reference on the live session |
-| Memories and reminders | Serialized optional groups with validity and last-success age | Sensors for groups still valid at disconnect retain their last values with `stale: true`; writes require a live link | Cached readings are held in memory until reload or restart |
+| Memories and reminders | Serialized optional groups with validity and last-success age | Sensors for groups still valid at disconnect retain their last values with `stale: true`; writes require a live link | Idle mode persists valid readings per entry |
 | Measured command bounds | HA options | Retained for later validation | Stored in the config entry; do not program firmware limits |
 | Explicit HA name | HA entry and device registry | Retained | Stored independently of discovery metadata |
 | RSSI | HA connectable advertisement cache | Can remain available independently of the session | No extra GATT request |
@@ -91,7 +91,9 @@ The five-minute cooldown limits retries of an optional group after a timeout. It
 
 ## Operation ownership
 
-Optional idle release keeps the owner intent on. After five idle minutes a stationary session with no pending work releases Bluetooth. The coordinator suppresses background recovery and preserves cached readings until a target, a preset or a request for continuous connectivity arrives. A travel request has a 20-second deadline to refresh the session. Stop invalidates the pending request. A failed refresh can recover connectivity later without replaying travel. Explicit owner release still takes precedence.
+Registered desks in idle mode restore a local snapshot without a Bluetooth lookup. The snapshot contains the address, UTC measurement time, position, offset and valid memory and reminder values. A missing or invalid snapshot leaves readings unavailable until a read. No saved state authorizes a write.
+
+Optional idle release keeps the owner intent on. After five idle minutes a stationary session with no pending work releases Bluetooth. The coordinator suppresses background recovery and preserves cached readings until a target, a preset or a request for continuous connectivity arrives. A travel request has a 20-second deadline to refresh the session. Stop invalidates the pending request. After a failed idle wake the integration waits for another explicit request. Explicit owner release still takes precedence.
 
 One desk must have one active owner of its BLE connection. The [cross-integration check](onboarding.md#one-integration-per-desk) rejects known enabled IKEA entries for the same address before new LINAK I/O. Idle refresh releases our connection on conflict; Stop and cleanup retain their existing ownership rules. This registry check is not a system-wide Bluetooth mutex. The client reserves a foreground operation before awaiting I/O and uses one query lock to serialize its exchanges.
 

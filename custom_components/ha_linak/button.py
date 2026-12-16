@@ -21,6 +21,7 @@ async def async_setup_entry(  # NOSONAR(S7503) HA coroutine contract
     async_add_entities(
         [
             LinakStop(coordinator),
+            LinakReadNow(coordinator, "read_now"),
             LinakStandardSittingTime(coordinator, "reminder_1_standard_time"),
         ]
     )
@@ -45,6 +46,22 @@ class LinakStandardSittingTime(LinakReminderEntity, ButtonEntity):
         await self.coordinator.async_set_reminder_sitting_minutes(
             STANDARD_SITTING_MINUTES
         )
+
+
+class LinakReadNow(LinakEntity, ButtonEntity):
+    _attr_icon = "mdi:refresh"
+
+    @property
+    def available(self) -> bool:
+        c = self.coordinator
+        return (
+            c.connection_wanted
+            and not c.waking
+            and not (c.desk and c.desk.control_busy)
+        )
+
+    async def async_press(self) -> None:
+        await self.coordinator.async_read_now()
 
 
 class LinakStop(LinakEntity, ButtonEntity):
@@ -76,10 +93,10 @@ class LinakMemory(LinakEntity, ButtonEntity):
         memories = self.coordinator.data.memories
         return (
             self.coordinator.controls is not None
-            and self.coordinator.desk is not None
             and (
                 (
-                    super().available
+                    self.coordinator.desk is not None
+                    and super().available
                     and self.coordinator.desk.settings_health["memories"].valid
                 )
                 or (

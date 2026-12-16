@@ -165,7 +165,13 @@ class LinakTargetHeight(LinakEntity, NumberEntity):
         return (
             self.coordinator.controls is not None
             and self.native_min_value <= self.native_max_value
-            and (super().available or self.coordinator.idle_released)
+            and (
+                super().available
+                or (
+                    self.coordinator.idle_released
+                    and self.coordinator.data.height_cm is not None
+                )
+            )
         )
 
     @property

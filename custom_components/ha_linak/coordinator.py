@@ -18,7 +18,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
 
 from .adapter import ADAPTER, AUTO
-from .client import BLUETOOTH_BACKENDS, DeskClient, DeskState, backend_category
+from .client import (
+    BLUETOOTH_BACKENDS,
+    DeskClient,
+    DeskLinkLost,
+    DeskState,
+    backend_category,
+)
 from .connection_intent import remember_connection, wants_connection
 from .const import DOMAIN
 from .control_settings import ControlSettings
@@ -220,8 +226,32 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             and memories == [m.position_raw for m in self.data.memories]
         )
 
+    async def _refresh_for_wake(self, deadline: float) -> None:
+        """Retry only a dropped read session, before dispatching any movement."""
+        await self.async_refresh()
+        error = self.last_exception
+        if (
+            self.last_update_success
+            or not isinstance(error, UpdateFailed)
+            or not isinstance(error.__cause__, DeskLinkLost)
+        ):
+            return
+        if (
+            self._wake_cancelled
+            or self._closed
+            or self.hass.is_stopping
+            or not self.connection_wanted
+            or monotonic() >= deadline
+        ):
+            raise UpdateFailed
+        _LOGGER.debug(
+            "LINAK wake lost its read session, retrying within original deadline"
+        )
+        await self.async_refresh()
+
     async def _async_wake(self, action: str) -> None:
-        deadline = monotonic() + 20
+        started = monotonic()
+        deadline = started + 20
         old_offset = self.data.offset_raw
         old_memories = [m.position_raw for m in self.data.memories]
         self.waking = True
@@ -234,10 +264,18 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 if self.desk is not None:
                     self.desk.resume()
                 self.idle_released = False
-                await self.async_refresh()
+                await self._refresh_for_wake(deadline)
                 if not self._wake_valid(action, deadline, old_offset, old_memories):
                     raise UpdateFailed
         except (TimeoutError, UpdateFailed) as err:
+            _LOGGER.debug(
+                "LINAK wake failed action=%s stage=%s elapsed=%.3fs error=%s cancelled=%s",
+                action,
+                self.desk.stage if self.desk else "discovery",
+                monotonic() - started,
+                type(err).__name__,
+                self._wake_cancelled,
+            )
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="control_unavailable"
             ) from err

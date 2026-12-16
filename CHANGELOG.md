@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixes
+
+- Retry a dropped idle wake read once within the original timeout, before sending any movement request.
+
 ### Improvements
 
 - Choose a local Bluetooth adapter or active proxy during setup or in **Configure → Bluetooth adapter**. Auto keeps Home Assistant routing. A fixed choice prevents fallback to another radio.

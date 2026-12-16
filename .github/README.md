@@ -144,7 +144,7 @@ The slider selects heights in 1 cm steps within your measured range. It updates 
 | `number` | ⏱️ **Profile 1 standing time**, **Profile 2–3 sitting/standing time** | Entity disabled | Optional 1–60-minute inputs for inactive profiles; preserve other fields |
 | `button` | ↩️ **Profile 1: use standard time** | Entity disabled | Set only its sitting time to 55 minutes, not a factory reset |
 | `button` | **Refresh readings** | Enabled | Read the current height without moving the desk after an idle restart. |
-| `switch` | **Disconnect after 5 minutes idle** | Off | Release Bluetooth when stationary. Travel requires a fresh reading. |
+| `switch` | **Disconnect after 5 minutes idle** | Off | Release Bluetooth when stationary. Travel requires a fresh reading. If the link drops during the wake read, one more read can run within the same 20 seconds. Movement is never replayed. |
 | `switch` | 🔌 **Keep connected** | Entity disabled | Turn off to release the Bluetooth connection, or on to reconnect |
 
 Enable **Keep connected** in its entity settings to show the switch. While the switch is off, automatic reconnection stops, including after a restart. Turning it off during travel stops the desk first.

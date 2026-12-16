@@ -540,15 +540,24 @@ async def test_failed_preparation_connection_does_not_retry_read_only(
     await hass.async_block_till_done()
 
 
-async def test_unused_handoff_expires_without_replaying_settings(hass, desk_transport):
+@pytest.mark.parametrize("shutdown", [False, True])
+async def test_unused_handoff_expires_without_replaying_settings(
+    hass, desk_transport, shutdown
+):
+    from homeassistant.const import EVENT_HOMEASSISTANT_STOP
     import asyncio
     from custom_components.ha_linak.client import DeskClient
     from custom_components.ha_linak.setup_session import offer_session, take_session
 
     desk = DeskClient(DEVICE, lambda: None)
     await desk.refresh()
-    with patch("custom_components.ha_linak.setup_session.HANDOFF_TIMEOUT", 0.01):
+    with patch(
+        "custom_components.ha_linak.setup_session.HANDOFF_TIMEOUT",
+        60 if shutdown else 0.01,
+    ):
         offer_session(hass, desk)
+        if shutdown:
+            hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
         await asyncio.wait_for(desk_transport.disconnected.wait(), timeout=1)
     await hass.async_block_till_done()
     assert take_session(hass, DEVICE.address) is None

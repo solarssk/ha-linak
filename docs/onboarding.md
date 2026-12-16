@@ -108,6 +108,21 @@ The name entered in the wizard belongs to HA, not the Bluetooth panel. Explicit 
 
 ## Connection and authentication
 
+Select **Auto (Home Assistant)** for normal routing. To test a single path, choose a local adapter or active proxy in the first form or under **Configure → Bluetooth adapter**. Only connectable scanners are offered. A previously selected offline scanner remains selectable by its identifier. Return to Auto to allow fallback.
+
+Hearing advertisements does not guarantee a connection. Confirm the route in the HA Bluetooth connection log and verify a fresh height. Changing radios may require pairing on the new radio. The integration does not transfer or remove existing bonds.
+
+### Rolling back a fixed adapter to RC.3
+
+RC.3 uses Home Assistant routing even if the entry still contains a fixed adapter. Saving the travel range on RC.3 can remove that option.
+
+1. In RC.4, record the adapter name and source identifier. Wait for the desk to stop. Enable the **Keep connected** entity if hidden, turn the switch off and verify **Connection** is off. Idle disconnect alone still allows connections on demand.
+2. Keep the switch off while running RC.3. If you already downgraded, turn it off before further testing. Do not rely on the saved adapter option in RC.3.
+3. Reinstall RC.4 and restart Home Assistant. With **Keep connected** still off, open **Configure → Bluetooth adapter** and reselect the recorded source if needed. If you cannot verify the selection, leave the switch off.
+4. Turn **Keep connected** on and confirm the adapter in the HA Bluetooth connection log before requesting travel. If the route differs, turn the switch off again.
+
+### Transport sequence
+
 Each new transport follows the same read-only establishment sequence:
 
 ```mermaid

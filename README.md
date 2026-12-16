@@ -76,7 +76,7 @@ Bluetooth notifications update height. The integration reads settings on connect
 - ⏱️ **Profile 1 standing time** and **Profile 2–3 sitting/standing time** (`number`): optional 1–60-minute inputs, disabled by default
 - ↩️ **Profile 1: use standard time** (`button`): optional, disabled by default; set only its sitting time to 55 minutes, not a factory reset
 - **Refresh readings** (`button`) Read the current height without moving the desk after an idle restart.
-- **Disconnect after 5 minutes idle** (`switch`) Release Bluetooth when stationary. Travel requires a fresh reading.
+- **Disconnect after 5 minutes idle** (`switch`) Release Bluetooth when stationary. Travel requires a fresh reading. If the link drops during the wake read, one more read can run within the same 20 seconds. Movement is never replayed.
 - 🔌 **Keep connected** (`switch`): release the Bluetooth connection on purpose, then reconnect when needed
 
 **Keep connected** is disabled by default. Enable it in the entity settings to show the switch. Turning the switch off stops automatic reconnection until you turn it on, including after a restart. During movement, it stops the desk first.
@@ -112,6 +112,10 @@ Prepare these before installation:
 4. Enable **Bluetooth pairing** on the panel.
 5. Open **Settings → Devices & services → Add integration**, search for **LINAK** and choose your desk. You can also use its discovery card.
 6. Follow the setup screens to name the desk, check its connection and configure the height range.
+
+During setup or under **Configure → Bluetooth adapter**, leave **Auto** selected for Home Assistant routing or choose a specific adapter or active proxy. If the selected adapter cannot reach the desk, switch back to **Auto**. Changing adapters may require pairing again.
+
+**Before rolling back to RC.3**, record the selected adapter name and identifier. With the desk stationary, turn off **Keep connected** and confirm the desk disconnects. If the switch is hidden, enable the entity in its settings. Leave the switch off throughout RC.3. That version selects a radio automatically and saving the travel range can erase the adapter choice. After reinstalling RC.4, verify or reselect the adapter in **Configure → Bluetooth adapter**. Only then turn **Keep connected** on and check the actual route in the Bluetooth log.
 
 Choose **Monitoring only** in setup if you want readings without preparing movement controls. You can add the measured height range later through **Configure**.
 

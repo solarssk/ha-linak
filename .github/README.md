@@ -144,7 +144,7 @@ The slider selects heights in 1 cm steps within your measured range. It updates 
 | `number` | ⏱️ **Profile 1 standing time**, **Profile 2–3 sitting/standing time** | Entity disabled | Optional 1–60-minute inputs for inactive profiles; preserve other fields |
 | `button` | ↩️ **Profile 1: use standard time** | Entity disabled | Set only its sitting time to 55 minutes, not a factory reset |
 | `button` | **Refresh readings** | Enabled | Read the current height without moving the desk after an idle restart. |
-| `switch` | **Disconnect after 5 minutes idle** | Off | Release Bluetooth when stationary. Travel requires a fresh reading. |
+| `switch` | **Disconnect after 5 minutes idle** | Off | Release Bluetooth when stationary. Travel requires a fresh reading. If the link drops during the wake read, one more read can run within the same 20 seconds. Movement is never replayed. |
 | `switch` | 🔌 **Keep connected** | Entity disabled | Turn off to release the Bluetooth connection, or on to reconnect |
 
 Enable **Keep connected** in its entity settings to show the switch. While the switch is off, automatic reconnection stops, including after a restart. Turning it off during travel stops the desk first.
@@ -212,6 +212,10 @@ HA below 2026.11.0 is unsupported here too. The minimum in `hacs.json` is checke
 <a id="configuration"></a>
 
 ## 🔌 Configuration
+
+During setup or under **Configure → Bluetooth adapter**, leave **Auto** selected for Home Assistant routing or choose a specific adapter or active proxy. If the selected adapter cannot reach the desk, switch back to **Auto**. Changing adapters may require pairing again.
+
+**Before rolling back to RC.3**, record the selected adapter name and identifier. With the desk stationary, turn off **Keep connected** and confirm the desk disconnects. If the switch is hidden, enable the entity in its settings. Leave the switch off throughout RC.3. That version selects a radio automatically and saving the travel range can erase the adapter choice. After reinstalling RC.4, verify or reselect the adapter in **Configure → Bluetooth adapter**. Only then turn **Keep connected** on and check the actual route in the Bluetooth log.
 
 Home Assistant lists the integration as **LINAK**. Its internal domain remains `ha_linak`.
 

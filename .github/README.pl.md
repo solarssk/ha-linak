@@ -144,7 +144,7 @@ Suwak wybiera wysokość co 1 cm, wewnątrz zmierzonego zakresu. Aktualizuje si�
 | `number` | ⏱️ **Profil 1: czas stania**, **Profil 2–3: czas siedzenia/stania** | Encja wyłączona | Opcjonalne pola 1–60 minut dla nieaktywnego profilu, bez zmiany pozostałych pól |
 | `button` | ↩️ **Profil 1: ustaw standardowy czas** | Encja wyłączona | Ustaw tylko czas siedzenia na 55 minut, bez resetu fabrycznego |
 | `button` | **Odśwież odczyty** | Włączony | Po restarcie w trybie bezczynności sprawdź wysokość bez poruszania biurkiem. |
-| `switch` | **Rozłącz po 5 minutach bezczynności** | Wyłączony | Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu. |
+| `switch` | **Rozłącz po 5 minutach bezczynności** | Wyłączony | Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu. Po zerwaniu połączenia podczas odczytu integracja może raz ponowić odczyt w ramach tych samych 20 sekund. Nie ponawia ruchu. |
 | `switch` | 🔌 **Utrzymuj połączenie** | Encja wyłączona | Wyłącz przełącznik, aby zwolnić połączenie Bluetooth, lub włącz, aby połączyć się ponownie |
 
 Włącz encję **Utrzymuj połączenie** w jej ustawieniach, aby pokazać przełącznik. Gdy przełącznik jest wyłączony, integracja wstrzymuje odczyty i ponowne łączenie, również po restarcie. Wyłączenie podczas jazdy najpierw zatrzymuje biurko.
@@ -212,6 +212,10 @@ HA poniżej 2026.11.0 również tu nie jest wspierany. Minimum w `hacs.json` jes
 <a id="configuration"></a>
 
 ## 🔌 Konfiguracja
+
+Podczas dodawania biurka lub w **Konfiguruj → Adapter Bluetooth** wybierz **Auto**, aby Home Assistant dobierał połączenie. Możesz też wskazać konkretny adapter lub aktywne proxy. Jeśli wybrany adapter nie odbiera sygnału biurka, wróć do **Auto**. Zmiana adaptera może wymagać ponownego parowania.
+
+**Przed powrotem do RC.3** zapisz nazwę i identyfikator wybranego adaptera. Gdy blat stoi, wyłącz **Utrzymuj połączenie** i sprawdź, czy biurko jest rozłączone. Jeśli przełącznik jest ukryty, włącz encję w jej ustawieniach. W RC.3 pozostaw przełącznik wyłączony. Ta wersja sama wybiera radio, a zapis zakresu wysokości może usunąć wybór adaptera. Po ponownej instalacji RC.4 sprawdź lub ustaw adapter w **Konfiguruj → Adapter Bluetooth**. Dopiero wtedy włącz połączenie i sprawdź w logu Bluetooth, przez który adapter łączy się biurko.
 
 W Home Assistant integracja nazywa się **LINAK**. Jej wewnętrzna domena pozostaje `ha_linak`.
 

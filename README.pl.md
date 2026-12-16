@@ -76,7 +76,7 @@ Powiadomienia Bluetooth aktualizują wysokość. Ustawienia są odczytywane przy
 - ⏱️ **Profil 1: czas stania** i **Profil 2–3: czas siedzenia/stania** (`number`): opcjonalne pola 1–60 minut, domyślnie wyłączone
 - ↩️ **Profil 1: ustaw standardowy czas** (`button`): opcjonalny, domyślnie wyłączony; ustaw tylko czas siedzenia na 55 minut, bez resetu fabrycznego
 - **Odśwież odczyty** (`button`) Po restarcie w trybie bezczynności sprawdź wysokość bez poruszania biurkiem.
-- **Rozłącz po 5 minutach bezczynności** (`switch`) Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu.
+- **Rozłącz po 5 minutach bezczynności** (`switch`) Zwolnij Bluetooth po postoju. Polecenie ruchu wymaga nowego odczytu. Po zerwaniu połączenia podczas odczytu integracja może raz ponowić odczyt w ramach tych samych 20 sekund. Nie ponawia ruchu.
 - 🔌 **Utrzymuj połączenie** (`switch`): celowo zwolnij połączenie Bluetooth i połącz się ponownie, gdy będzie potrzebne
 
 **Utrzymuj połączenie** jest domyślnie wyłączone. Włącz tę encję w jej ustawieniach, aby pokazać przełącznik. Wyłączenie przełącznika wstrzymuje odczyty i ponowne łączenie, również po restarcie, do czasu jego włączenia. Podczas jazdy najpierw zatrzymuje biurko.
@@ -112,6 +112,10 @@ Przed instalacją przygotuj:
 4. Włącz **parowanie Bluetooth** na panelu.
 5. Otwórz **Ustawienia → Urządzenia i usługi → Dodaj integrację**, wyszukaj **LINAK** i wybierz biurko. Możesz też użyć jego karty wykrywania.
 6. Przejdź przez ekrany konfiguracji, aby nazwać biurko, sprawdzić połączenie i ustawić zakres wysokości.
+
+Podczas dodawania biurka lub w **Konfiguruj → Adapter Bluetooth** wybierz **Auto**, aby Home Assistant dobierał połączenie. Możesz też wskazać konkretny adapter lub aktywne proxy. Jeśli wybrany adapter nie odbiera sygnału biurka, wróć do **Auto**. Zmiana adaptera może wymagać ponownego parowania.
+
+**Przed powrotem do RC.3** zapisz nazwę i identyfikator wybranego adaptera. Gdy blat stoi, wyłącz **Utrzymuj połączenie** i sprawdź, czy biurko jest rozłączone. Jeśli przełącznik jest ukryty, włącz encję w jej ustawieniach. W RC.3 pozostaw przełącznik wyłączony. Ta wersja sama wybiera radio, a zapis zakresu wysokości może usunąć wybór adaptera. Po ponownej instalacji RC.4 sprawdź lub ustaw adapter w **Konfiguruj → Adapter Bluetooth**. Dopiero wtedy włącz połączenie i sprawdź w logu Bluetooth, przez który adapter łączy się biurko.
 
 Wybierz **Tylko monitorowanie**, jeśli chcesz korzystać z czujników bez przygotowywania sterowania. Zmierzony zakres wysokości dodasz później przez **Konfiguruj**.
 

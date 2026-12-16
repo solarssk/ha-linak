@@ -1069,3 +1069,84 @@ async def test_failed_wake_retries_if_owner_selected_continuous_mode(hass):
         assert c.desk.connected
         assert len(motion_writes(fake)) == before
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "outcome", ["target", "memory", "read", "lost_again", "stop", "changed", "auth"]
+)
+async def test_idle_wake_retry_is_read_only_and_bounded(hass, outcome):
+    from custom_components.ha_linak.client import DeskAuthenticationError, DeskLinkLost
+
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        original = c.desk.refresh
+        attempts = 0
+
+        async def unstable(**kwargs):
+            nonlocal attempts
+            attempts += 1
+            if outcome == "stop":
+                await c.async_stop()
+            if outcome == "auth":
+                raise DeskAuthenticationError
+            if attempts == 1 or outcome == "lost_again":
+                raise DeskLinkLost
+            state = await original(**kwargs)
+            if outcome == "changed":
+                state.offset_raw += 1
+            return state
+
+        with (
+            patch.object(c.desk, "refresh", unstable),
+            patch.object(c.desk, "move_to_cm") as target,
+            patch.object(c.desk, "move_to_memory") as memory,
+        ):
+            if outcome == "read":
+                await c.async_read_now()
+            elif outcome == "target":
+                await c.async_move_to_cm(83)
+            elif outcome == "memory":
+                await c.async_move_to_memory(0)
+            else:
+                with pytest.raises(HomeAssistantError):
+                    await c.async_move_to_memory(0)
+            assert target.await_count == int(outcome == "target")
+            assert memory.await_count == int(outcome == "memory")
+            assert attempts == (1 if outcome in ("auth", "stop") else 2)
+            assert not c.waking
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_idle_wake_replaces_dropped_transport_before_one_preset(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        original = fake.start_notify
+        dropped = False
+
+        async def subscribe(uuid, callback):
+            nonlocal dropped
+            if not dropped:
+                dropped = True
+                fake.is_connected = False
+                connect.call_args.kwargs["disconnected_callback"](fake)
+                await asyncio.sleep(0)
+            await original(uuid, callback)
+
+        with (
+            patch.object(fake, "start_notify", subscribe),
+            patch.object(c.desk, "move_to_memory") as move,
+        ):
+            await c.async_move_to_memory(0)
+            move.assert_awaited_once()
+            assert connect.call_count == 3
+            assert c.desk.connected
+            assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)

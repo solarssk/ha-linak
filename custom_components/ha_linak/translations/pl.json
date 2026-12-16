@@ -7,7 +7,11 @@
         "title": "Połącz biurko LINAK",
         "description": "Włącz parowanie Bluetooth na panelu biurka i zamknij aplikację telefonu. Wybierz biurko, aby rozpocząć sprawdzanie połączenia i odczytów.",
         "data": {
-          "address": "Biurko"
+          "address": "Biurko",
+          "bluetooth_adapter": "Adapter Bluetooth"
+        },
+        "data_description": {
+          "bluetooth_adapter": "Auto pozwala Home Assistant wybrać adapter. Wybór konkretnego adaptera lub proxy wyłącza przełączanie awaryjne. Panel może wymagać ponownego parowania."
         }
       },
       "connect": {
@@ -322,7 +326,8 @@
           "name": "Nazwa w Home Assistant",
           "height": "Sprawdź lub popraw wysokość",
           "range": "Zakres ruchu",
-          "connect": "Przygotuj sterowanie"
+          "connect": "Przygotuj sterowanie",
+          "adapter": "Adapter Bluetooth"
         }
       },
       "calibration_confirm": {
@@ -374,6 +379,13 @@
       "connect": {
         "title": "Przygotuj sterowanie biurkiem",
         "description": "Kontynuując, przygotujesz panel do sterowania przez HA. W razie potrzeby zapiszemy ustawienie połączenia w pamięci panelu. Wysokość i pozycja nie zostaną zmienione."
+      },
+      "adapter": {
+        "title": "Adapter Bluetooth",
+        "description": "Auto pozwala Home Assistant wybrać adapter. Wybór konkretnego adaptera lub proxy wyłącza przełączanie awaryjne. Panel może wymagać ponownego parowania.",
+        "data": {
+          "bluetooth_adapter": "Adapter Bluetooth"
+        }
       }
     },
     "error": {

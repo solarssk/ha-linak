@@ -7,7 +7,11 @@
         "title": "Connect your LINAK desk",
         "description": "Enable Bluetooth pairing on the desk panel and close the phone app. Select your desk to check its connection and readings.",
         "data": {
-          "address": "Desk"
+          "address": "Desk",
+          "bluetooth_adapter": "Bluetooth adapter"
+        },
+        "data_description": {
+          "bluetooth_adapter": "Auto lets Home Assistant choose. Selecting an adapter or proxy disables fallback. The panel may need pairing again."
         }
       },
       "connect": {
@@ -322,7 +326,8 @@
           "name": "Name in Home Assistant",
           "height": "Check or correct the height",
           "range": "Travel range",
-          "connect": "Prepare desk control"
+          "connect": "Prepare desk control",
+          "adapter": "Bluetooth adapter"
         }
       },
       "calibration_confirm": {
@@ -374,6 +379,13 @@
       "connect": {
         "title": "Prepare desk control",
         "description": "Continuing prepares the panel for HA control. If needed, a connection setting will be saved in the panel memory. Height and position will not change."
+      },
+      "adapter": {
+        "title": "Bluetooth adapter",
+        "description": "Auto lets Home Assistant choose. Selecting an adapter or proxy disables fallback. The panel may need pairing again.",
+        "data": {
+          "bluetooth_adapter": "Bluetooth adapter"
+        }
       }
     },
     "error": {

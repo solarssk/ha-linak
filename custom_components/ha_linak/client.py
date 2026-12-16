@@ -220,6 +220,7 @@ class DeskClient:
         self.device = device
         self.device_callback = device_callback
         self.adapter = AUTO
+        self.wake_connect_timeout: float | None = None
         self.link_started_at = 0.0
         self.link_ready_at: float | None = None
         self.stage = "idle"
@@ -772,7 +773,11 @@ class DeskClient:
         # connected, pairing and reads retain the normal refresh deadline.
         self.link_started_at = monotonic()
         self.link_ready_at = None
-        async with asyncio.timeout(FIRST_RECONNECT_TIMEOUT if recovering else None):
+        budget = self.wake_connect_timeout
+        self.wake_connect_timeout = None
+        if budget is None and recovering:
+            budget = FIRST_RECONNECT_TIMEOUT
+        async with asyncio.timeout(budget):
             self.client = await establish_connection(
                 BleakClientWithServiceCache
                 if self.adapter == AUTO

@@ -9,8 +9,10 @@ ADAPTER = "bluetooth_adapter"
 AUTO = "auto"
 
 
-def fixed_client(address: str, source: str) -> type[HaBleakClientWithServiceCache]:
-    """Restrict HA's normal slot allocation to one scanner, or fail closed."""
+def fixed_client(
+    address: str, source: str, *, allow_fallback: bool = False
+) -> type[HaBleakClientWithServiceCache]:
+    """Keep manual routes fixed and let Auto fall back during slot allocation."""
     base = HaBleakClientWithServiceCache
     if not all(
         hasattr(base, hook)
@@ -30,7 +32,11 @@ def fixed_client(address: str, source: str) -> type[HaBleakClientWithServiceCach
                     )
                     if backend is not None:
                         return backend
-                    raise BleakError("Selected Bluetooth adapter has no free slot")
+                    if not allow_fallback:
+                        raise BleakError("Selected Bluetooth adapter has no free slot")
+                    break
+            if allow_fallback:
+                return super()._async_get_best_available_backend_and_device(manager)
             raise BleakError("Selected Bluetooth adapter cannot see the desk")
 
     return RoutedClient

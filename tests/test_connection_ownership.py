@@ -1262,6 +1262,7 @@ async def test_idle_transport_timeout_retries_before_one_preset(hass, fails_agai
         )
 
         async def unstable(*args, **kwargs):
+            assert c.desk.allow_adapter_fallback
             assert c.desk.adapter == ("local" if connect.call_count == 2 else "auto")
             if connect.call_count == 2 or fails_again:
                 raise TimeoutError

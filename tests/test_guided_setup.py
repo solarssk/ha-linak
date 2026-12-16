@@ -634,7 +634,7 @@ async def test_fixed_proxy_on_first_monitoring_connection(hass, desk_transport):
             result["flow_id"], {"address": ADDRESS, ADAPTER: "office"}
         )
         result = await complete_progress(hass, result)
-        select.assert_called_once_with(ADDRESS, "office")
+        select.assert_called_once_with(ADDRESS, "office", allow_fallback=False)
         result = await flow.async_configure(
             result["flow_id"], {"name": "Desk", "monitoring_only": True}
         )

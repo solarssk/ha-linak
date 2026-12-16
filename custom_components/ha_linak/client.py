@@ -220,6 +220,7 @@ class DeskClient:
         self.device = device
         self.device_callback = device_callback
         self.adapter = AUTO
+        self.allow_adapter_fallback = False
         self.wake_connect_timeout: float | None = None
         self.link_started_at = 0.0
         self.link_ready_at: float | None = None
@@ -781,7 +782,11 @@ class DeskClient:
             self.client = await establish_connection(
                 BleakClientWithServiceCache
                 if self.adapter == AUTO
-                else fixed_client(self.device.address, self.adapter),
+                else fixed_client(
+                    self.device.address,
+                    self.adapter,
+                    allow_fallback=self.allow_adapter_fallback,
+                ),
                 self.device,
                 "LINAK desk",
                 disconnected_callback=self._disconnected,

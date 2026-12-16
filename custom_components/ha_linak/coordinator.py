@@ -801,6 +801,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         else:
             self.desk.device = device
         self.desk.adapter = self._wake_adapter()
+        self.desk.allow_adapter_fallback = self.adapter == AUTO
         self.desk.wake_connect_timeout = 9 if self._first_wake_connect else None
         return self.desk
 

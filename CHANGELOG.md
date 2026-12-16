@@ -2,13 +2,26 @@
 
 ## Unreleased
 
-### Fixes
+## 0.2.0-rc.4
 
-- Retry a dropped idle wake read once within the original timeout, before sending any movement request.
+You can choose which Bluetooth adapter connects to each desk. If the connection drops while reading a sleeping desk, LINAK can retry the read before starting travel.
 
-### Improvements
+### ⚠️ Before you update
 
-- Choose a local Bluetooth adapter or active proxy during setup or in **Configure → Bluetooth adapter**. Auto keeps Home Assistant routing. A fixed choice prevents fallback to another radio.
+- Restart Home Assistant after installation. Existing desks keep automatic routing unless you select a specific adapter. Changing radios may require pairing again.
+
+### ✨ New
+
+- Choose a local Bluetooth adapter or active proxy during setup or in **Configure → Bluetooth adapter**. Return to **Auto** to let Home Assistant choose again.
+
+### 🐛 Fixes
+
+- Retry a lost Bluetooth link once during the wake read, within the original 20-second limit. Stop cancels pending travel. The integration checks the height reference and saved positions again before a preset move and never replays movement.
+
+### 📌 Known limitations
+
+- A fixed adapter disables fallback. If it cannot reach the desk or has no free slot, select another adapter or return to **Auto**.
+- A sleeping panel can still take several seconds to connect or time out. Receiving advertisements through a proxy does not guarantee a connection.
 
 ## 0.2.0-rc.3
 

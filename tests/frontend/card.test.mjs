@@ -232,3 +232,32 @@ test("Stop follows the HA operation and stays hidden in preview", () => {
   assert.ok(stop.hidden);
   assert.deepEqual(h.calls, []);
 });
+
+test("the editor, preset highlight and slider share centimeter values", async () => {
+  const h = fixture("one");
+  const config = Card.getStubConfig(h);
+  h.states[config.height] = {
+    state: "0.78",
+    attributes: { unit_of_measurement: "m" },
+  };
+  h.states[config.presets[0].height] = {
+    state: "30.71",
+    attributes: { unit_of_measurement: "in" },
+  };
+  const card = new Card();
+  card.setConfig(config);
+  card.hass = h;
+  const root = card.shadowRoot;
+  assert.equal(root.querySelector("#height").textContent, "78cm");
+  assert.equal(root.querySelector("#slider").value, "78");
+  assert.ok(root.querySelector(".preset").classList.contains("active"));
+  const editor = Card.getConfigElement();
+  editor.setConfig(config);
+  editor.hass = h;
+  await new Promise((resolve) => setImmediate(resolve));
+  const memory = editor.shadowRoot
+    .querySelector("ha-form")
+    .schema.find((f) => f.name === "memory");
+  assert.match(memory.schema[0].label, /78 cm/);
+  assert.deepEqual(h.calls, []);
+});

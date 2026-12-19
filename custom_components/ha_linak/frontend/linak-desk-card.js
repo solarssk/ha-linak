@@ -26,6 +26,27 @@ const pl = (hass) =>
     navigator.language ||
     ""
   ).startsWith("pl");
+const lengthFactors = new Map(
+  Object.entries({
+    mm: 0.1,
+    cm: 1,
+    m: 100,
+    km: 100000,
+    in: 2.54,
+    ft: 30.48,
+    yd: 91.44,
+    mi: 160934.4,
+    nmi: 185200,
+  }),
+);
+function centimeters(sensor) {
+  if (!sensor || sensor.state === null || String(sensor.state).trim() === "")
+    return null;
+  const value =
+    Number(sensor.state) *
+    lengthFactors.get(sensor.attributes?.unit_of_measurement ?? "cm");
+  return Number.isFinite(value) ? Math.round(value) : null;
+}
 const slots = [0, 1, 2, 3];
 const readyConfig = (c) =>
   c.height &&
@@ -215,9 +236,8 @@ class DeskEditor extends HTMLElement {
           name = "name" + i;
         data[show] = !p.hidden;
         data[name] = p.label ?? "";
-        const value = this.h.states[p.height]?.state;
-        const height =
-          value && Number.isFinite(Number(value)) ? " · " + value + " cm" : "";
+        const value = centimeters(this.h.states[p.height]);
+        const height = value !== null ? " · " + value + " cm" : "";
         const result = [
           {
             name: show,
@@ -693,14 +713,6 @@ class RecmediaLinakDeskCard extends HTMLElement {
   _state(id) {
     return this._hass?.states?.[id];
   }
-  _num(s) {
-    return s &&
-      s.state !== "" &&
-      s.state !== null &&
-      Number.isFinite(Number(s.state))
-      ? Number(s.state)
-      : null;
-  }
   _available(id) {
     const s = this._state(id);
     return (
@@ -728,7 +740,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       this._hass?.connected !== false &&
       this._state(c.connection)?.state === "off" &&
       this._available(c.target) &&
-      this._num(h) !== null &&
+      centimeters(h) !== null &&
       h?.attributes?.stale === true &&
       !!h.attributes.last_measured_at &&
       !this._available(c.stop)
@@ -772,7 +784,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       moving = this._busy(),
       bounds = this._bounds();
     const hs = this._state(c.height),
-      height = this._num(hs),
+      height = centimeters(hs),
       fresh = height !== null && hs?.attributes?.stale !== true && connected;
     if (height !== null) this._lastHeight = height;
     const shown = height ?? this._lastHeight;
@@ -945,7 +957,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
     operation,
   }) {
     c.presets.forEach((p, i) => {
-      const v = this._num(this._state(p.height));
+      const v = centimeters(this._state(p.height));
       if (v !== null) this._lastPresets[i] = v;
       const n = v ?? this._lastPresets[i] ?? null,
         b = this._buttons[i];

@@ -231,27 +231,32 @@ class DeskEditor extends HTMLElement {
       ]),
     );
     if (c.presets.length) {
-      const fields = c.presets.flatMap((p, i) => {
+      const fields = c.presets.map((p, i) => {
         const show = "show" + i,
           name = "name" + i;
         data[show] = !p.hidden;
         data[name] = p.label ?? "";
         const value = centimeters(this.h.states[p.height]);
         const height = value !== null ? " · " + value + " cm" : "";
-        const result = [
-          {
-            name: show,
-            label: t("Pozycja ", "Position ") + (i + 1) + height,
-            selector: { boolean: {} },
-          },
-        ];
-        if (!p.hidden)
-          result.push({
-            name,
-            label: t("Nazwa pozycji ", "Position name ") + (i + 1),
-            selector: { text: { maxlength: 40 } },
-          });
-        return result;
+        return {
+          type: "grid",
+          name: "slot" + i,
+          flatten: true,
+          column_min_width: "min(100%, 138px)",
+          schema: [
+            {
+              name: show,
+              label: String(i + 1) + height,
+              selector: { boolean: {} },
+            },
+            {
+              name,
+              label: t("Nazwa ", "Name ") + (i + 1),
+              disabled: !!p.hidden,
+              selector: { text: { maxlength: 40 } },
+            },
+          ],
+        };
       });
       schema.push(
         group(
@@ -450,7 +455,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       .value{justify-content:center;flex-direction:column;gap:4px;text-align:center;min-width:0}.height{font-size:34px;font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}.height small{font-size:14px;color:var(--secondary-text-color);font-weight:400}
       .controls{display:grid;min-width:0}
       .controls > *{grid-area:1 / 1;min-width:0}
-      .controls > [hidden]{display:flex;visibility:hidden;pointer-events:none}
+
       .target-panel{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:4px 0}
       .target-line{justify-content:space-between;flex-wrap:wrap;column-gap:8px;font-size:13px}
       .target-line span:last-child{font-variant-numeric:tabular-nums}
@@ -466,8 +471,15 @@ class RecmediaLinakDeskCard extends HTMLElement {
       .preset .label{font-size:12px;color:inherit;white-space:nowrap}.preset .number{font-size:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
       .preset.active{background:#a9d8ff;color:#12344b;border-color:#eaf5ff}.preset.active ha-icon{color:var(--primary-color)}
       .actions{display:grid;grid-template-columns:1fr;margin-top:8px}.action{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-weight:500}.action ha-icon{--mdc-icon-size:18px}.stop{color:var(--error-color,#db4437);border:1px solid color-mix(in srgb,var(--error-color,#db4437) 65%,transparent);background:transparent}.stop:disabled{color:var(--error-color,#db4437);opacity:.42}
-      .stop ha-icon{--mdc-icon-size:18px}.message{font-size:12px;line-height:1.4;margin-top:8px;color:var(--secondary-text-color);overflow-wrap:anywhere}.message:empty{display:none}
-      @container (max-width:320px){.preset{padding:8px}.preset>span{flex-direction:column;align-items:center;gap:2px}.preset .label{font-size:11px}.hero{min-height:210px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+      .stop ha-icon{--mdc-icon-size:18px}
+      #title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .header{height:40px}
+      .message{flex:1;min-width:0;max-height:40px;line-height:18px;font-size:13px;font-weight:500;overflow:auto;overflow-wrap:anywhere;color:#ffdbbe}
+      .message:empty,.header:has(.message:not(:empty)) #title{display:none}
+      .header:has(.message:not(:empty)) #connection{display:none}
+      .controls > [hidden]{display:none}
+      .preset .label{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      @media(prefers-reduced-motion:reduce){*{transition:none!important}}
       .preset .label{font-weight:500}:host([data-preview]) .preset:not(.active){background:#edf7ff;color:#17384f;opacity:1}.preset .number{font-size:14px}.header>span:first-child{min-width:0;overflow-wrap:anywhere}
       .preset[hidden],.actions [hidden],#refresh[hidden]{display:none!important}
       .preset .label{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.15}
@@ -477,11 +489,40 @@ class RecmediaLinakDeskCard extends HTMLElement {
       #refresh{display:grid;place-items:center;width:40px;height:40px;min-height:40px;color:inherit;padding:0}
       #refresh ha-icon{--mdc-icon-size:19px}
       .presets{justify-content:center}.preset{min-height:48px}
-      .controls:has(.presets[hidden]) .presets{display:none}
-      @container(max-width:350px){.preset>span{flex-direction:column;align-items:center;gap:2px}.preset{padding:5px}.status{gap:3px}.header{font-size:14px}.preset .label{text-align:center}.action{font-size:13px}}
+
+      @container (max-width: 379px){
+        ha-card{padding:10px}
+        .header{font-size:14px;gap:4px}
+        .status{gap:3px}
+        .body{grid-template-columns:minmax(0,1fr);gap:6px;margin-top:4px}
+        .hero{margin:0;height:38px;min-height:0}
+        .hero img{display:none}
+        .hero .art-label{position:static;transform:none!important;display:flex;align-items:center;gap:8px;height:100%}
+        .art-label #height{font-size:26px}
+        .art-label #heightlabel{font-size:12px}
+        .presets{padding:0;gap:6px}
+        .preset{min-height:44px;padding:6px 12px;border-radius:14px}
+        .action{font-size:13px}
+        .presets:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
+        .preset{min-width:0}
+        .preset:only-child{grid-column:1/-1}
+        .preset>span{flex-wrap:wrap;row-gap:2px}
+        .preset .label{flex:1 1 54px}
+        .preset .number{font-size:13px}
+      }
+      @container (max-width: 265px){
+        .header{height:60px;display:grid;grid-template-columns:minmax(0,1fr) 40px;grid-template-rows:24px 32px}
+        .status{display:contents}
+        #bt{display:none}
+        #connection{grid-column:1;grid-row:2}
+        #refresh{grid-column:2;grid-row:1/3}
+        .message{grid-column:1;grid-row:1/3;max-height:56px}
+        .preset{padding-inline:8px}
+        .art-label #heightlabel{font-size:11px}
+      }
       </style>
       <ha-card>
-      <div class="header"><span id="title"></span><span id="status" class="status"><ha-icon id="bt" icon="mdi:bluetooth-off"></ha-icon><span id="connection">Disconnected</span><button id="refresh" type="button" hidden><ha-icon icon="mdi:refresh"></ha-icon></button></span></div>
+      <div class="header"><span id="title"></span><div id="message" class="message" role="status" aria-live="polite"></div><span id="status" class="status"><ha-icon id="bt" icon="mdi:bluetooth-off"></ha-icon><span id="connection" role="status">Disconnected</span><button id="refresh" type="button" hidden><ha-icon icon="mdi:refresh"></ha-icon></button></span></div>
       <div class="body">
       <div class="hero" id="hero" role="img" aria-label="LINAK adjustable desk">
         <img id="top" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAWgAAAFkCAMAAAA6+VGcAAAA8FBMVEX///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8AAAD////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////3cuSuAAAAT3RSTlNeJRyioV/XQuL86sep77civrj3cUcUDHsaZQT1MxdG/YiSW/uazGvxwuGA640AfB4PxGMCjO0T/o8uROOFJOgmA3K7WpX28geeCHoZ0A4B+fRSGwAAA9dJREFUeNrt3e9yTlcYxuFQ1TZaLS1ehCotik3a4FV/05KiNPv8z4YZScR367Hu5fodwZrrw9qzZ+6ZtTKppBUEoEELNGjQAg1aoEGDFmjQAg0atECDFmjQoAV6HOhrg3bzz/PrXUHP43blmqujfRt3136dL4Iu6fovoEu6dAF0ST+DLukM6Brnc6BrnBega5xBFzmDLnJemy+DLnBe/Df/BbrA+f6VqxPoAuc7D26BLnF+NIH+7JzHg+7UeTjoXp1Hg+7WeTDofp3Hgu7YeSjonp1Hgu7aeSDovp3Hge7ceRjo3p1Hge7eeRDo/p3HgA5wHgI6wXkE6AjnAaAznPOhQ5zjoVOc06FjnMOhc5yzoYOco6GTnJOho5yDobOcc6HDnGOh05xToeOcQ6HznDOhA50joROdE6EjnQOhM53zoEOd46BTndOgY53DoHOds6CDnaOgk52ToKOdg6CznXOgw51joNOdU6DjnUOg850zoAdwjoAewTkBegjnAOgxnPuHHsS5e+h3zhfjnXuH3nFexjt3Dr3rPD+ZQFc4z5ugC5yXj0GXOP/9D+gS5wl0jTPoImfQRc6gi5xBN3feeewKdGPnGwvQJc5roGucQRc5gy5yBl3kDLrIGXRT56d7zqBbOt/fmnedQbd0vvPvvAa6wPnBC9Alzo/ugW7Yy1d7OxnQ7dpYX7zfI4Fu1eb/r/Y5g27R9pnnJ08sFvudR4Ve9NLejhF0jTPopv30fi8KumE/Hv99by8Kut21cWz+4cQEum3fnz66/O7UxjQ69O1P2r1vj2zNqw/X9x9pUOj5k/bN1388+2rjwyP5YSkKNGjQoEGDBg0aNGjQoEGDBg0aNOiPAH11uQ26AHrz7OoEuj309uH5S9Dtod86H5pAN4d+6/zFBLo59CjOvUMP49w59MFhnHuEvjD/ttPrrSG+g71CHzi7O0ZYrq5MoAUaNGiBBi3QoEELNGiBBg1aoEELNGjQAg1aoEGDFmjQAg0atECDFmjQoAUatECDBi3QoAUaNGiBBi3QoEELNGiBBg1aoEELNGjQAg1aoEGDFmjQAg0atECDFmjQoAUatECDBi3QoAUaNGiBBi3QoEELNGiBBg1aoEELNGjQAg1aoEGDFmjQAg0atECDFmjQoAUatECDBi3QoAUaNGiBBi3QoEELNGiBBg1aoEELNGjQAg1aoEGDFmjQAg0atECDFmjQoAUatECDBi3QoAUaNGiBBi3QoEELNGiBBg1aoEELNGjQAg1aoEGDFmjQAg0atECDFmjQoAUatECDBi3QoAUaNGiBBi3QoMfrDUP2z5knIU7AAAAAAElFTkSuQmCC" alt="" draggable="false"/>
@@ -504,7 +545,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       <button id="toggle" class="action" disabled aria-expanded="false" aria-controls="targetpanel"><ha-icon icon="mdi:tune-variant"></ha-icon><span>Set height</span></button>
       <button id="stop" class="action stop" hidden disabled><ha-icon icon="mdi:stop"></ha-icon><span>Stop</span></button>
       </div>
-      <div id="message" class="message" role="status" aria-live="polite"></div></ha-card>`;
+      </ha-card>`;
     this._el = {};
     for (const id of [
       "title",
@@ -844,6 +885,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
         ? this._text("Czuwanie", "Standby")
         : this._text("Rozłączono", "Disconnected");
     }
+    if (this._preparing) return this._text("Odświeżanie…", "Refreshing…");
     const labels = {
       moving: this._text("W ruchu", "Moving"),
       preparing: this._text("Przygotowanie", "Preparing"),
@@ -983,9 +1025,12 @@ class RecmediaLinakDeskCard extends HTMLElement {
       );
     });
     this._renderStop(locked, operation);
-    e.message.textContent = locked
-      ? ""
-      : this._statusMessage(connected, operation);
+    const message = locked ? "" : this._statusMessage(connected, operation);
+    if (e.message.textContent !== message) {
+      e.message.textContent = message;
+      e.message.title = message;
+      e.message.tabIndex = message ? 0 : -1;
+    }
   }
   _renderStop(locked, operation) {
     const { stop, toggle } = this._el;
@@ -1003,15 +1048,6 @@ class RecmediaLinakDeskCard extends HTMLElement {
   }
   _statusMessage(connected, operation) {
     if (this._message) return this._message;
-    if (this._preparing)
-      return this._text("Odświeżam wysokość…", "Refreshing height…");
-    if (this._pending && !connected)
-      return this._text("Łączę z biurkiem…", "Connecting before movement…");
-    if (this._asleep())
-      return this._text(
-        "Ostatni odczyt. Wybór pozycji wybudzi biurko.",
-        "Last known height. Selecting a position wakes the desk.",
-      );
     if (connected && operation === "failed")
       return this._text(
         "Ostatnie polecenie nie powiodło się.",

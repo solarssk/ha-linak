@@ -258,6 +258,38 @@ test("the editor, preset highlight and slider share centimeter values", async ()
   const memory = editor.shadowRoot
     .querySelector("ha-form")
     .schema.find((f) => f.name === "memory");
-  assert.match(memory.schema[0].label, /78 cm/);
+  assert.match(memory.schema[0].schema[0].label, /78 cm/);
   assert.deepEqual(h.calls, []);
+});
+
+test("refresh, standby and errors use the existing header", () => {
+  const h = fixture("one");
+  const config = Card.getStubConfig(h);
+  const card = new Card();
+  card.setConfig(config);
+  card.hass = h;
+  const header = card.shadowRoot.querySelector(".header");
+  const message = header.querySelector("#message");
+  const status = header.querySelector("#connection");
+  card._preparing = true;
+  card.hass = h;
+  assert.match(status.textContent, /Odświeżanie/);
+  assert.equal(message.textContent, "");
+  card._preparing = false;
+  h.states[config.connection].state = "off";
+  h.states[config.stop].state = "unavailable";
+  Object.assign(h.states[config.height].attributes, {
+    stale: true,
+    last_measured_at: "2026-01-01",
+  });
+  card.hass = h;
+  assert.equal(status.textContent, "Czuwanie");
+  assert.equal(message.textContent, "");
+  card._message = "A long error ".repeat(20);
+  card.hass = h;
+  assert.equal(message.title, card._message);
+  assert.equal(message.tabIndex, 0);
+  card.preview = true;
+  assert.equal(message.textContent, "");
+  assert.equal(message.tabIndex, -1);
 });

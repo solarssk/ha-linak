@@ -42,6 +42,8 @@ _LOGGER = logging.getLogger(__name__)
 # failed setup builds a new coordinator for every retry.
 _UNREACHABLE_WARNED = "ha_linak_unreachable_warned"
 ADVERTISEMENT_RECOVERY_INTERVAL = 10
+FIRST_WAKE_SECONDS = 9
+PROXY_FIRST_WAKE_SECONDS = 6.5
 RECONNECT_BACKOFF = (30, 60, 120, 300)
 
 
@@ -73,7 +75,8 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.waking = False
         self.last_wake: dict[str, float | str] = {}
         self._wake_cancelled = False
-        self._first_wake_connect = False
+        self._first_wake_budget: float | None = None
+        self._wake_retry_after: float | None = None
         self._idle_generation = 0
         self._idle_cancel: Callable[[], None] | None = None
         self.disconnected_reading_groups: frozenset[str] | None = None
@@ -257,13 +260,23 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         except Exception as err:  # noqa: BLE001
             _LOGGER.debug("Optional wake scan failed: %s", type(err).__name__)
 
-    async def _refresh_for_wake(self, deadline: float) -> None:
+    def _fixed_esphome_path(self) -> bool:
+        """Only bypass discovery for a known, explicitly selected ESPHome proxy."""
+        if self.adapter == AUTO:
+            return False
+        for path in bluetooth.async_scanner_devices_by_address(self.hass, self.address):
+            if path.scanner.source == self.adapter:
+                return type(path.scanner).__module__ == "bleak_esphome.backend.scanner"
+        return False
+
+    async def _refresh_for_wake(self, deadline: float, budget: float) -> None:
         """Reserve time for a second transport before dispatching any movement."""
-        self._first_wake_connect = True
+        started = monotonic()
+        self._first_wake_budget = budget
         try:
             await self.async_refresh()
         finally:
-            self._first_wake_connect = False
+            self._first_wake_budget = None
         error = self.last_exception
         if self.last_update_success or not isinstance(error, UpdateFailed):
             return
@@ -282,14 +295,23 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             or monotonic() >= deadline
         ):
             raise UpdateFailed
-        _LOGGER.debug("LINAK wake retrying transport within original deadline")
+        self._wake_retry_after = round(monotonic() - started, 3)
+        _LOGGER.debug(
+            "LINAK wake retry after %.3fs: %s",
+            self._wake_retry_after,
+            type(cause).__name__,
+        )
         await self.async_refresh()
 
-    def _record_wake(self, started: float, outcome: str) -> None:
+    def _record_wake(self, started: float, outcome: str, budget: float) -> None:
         self.last_wake = {
             "last_wake_result": "cancelled" if self._wake_cancelled else outcome,
             "last_wake_seconds": round(monotonic() - started, 3),
         }
+        if budget:
+            self.last_wake["last_wake_first_budget_seconds"] = budget
+        if self._wake_retry_after is not None:
+            self.last_wake["last_wake_retry_after_seconds"] = self._wake_retry_after
         if (
             self.desk is not None
             and self.desk.link_started_at >= started
@@ -305,7 +327,9 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         deadline = started + 20
         old_offset = self.data.offset_raw
         old_memories = [m.position_raw for m in self.data.memories]
+        budget = 0.0
         outcome = "cancelled"
+        self._wake_retry_after = None
         self.waking = True
         self._wake_cancelled = False
         self.async_update_listeners()
@@ -316,15 +340,16 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 if self.desk is not None:
                     self.desk.resume()
                 self.idle_released = False
-                # HA skips scanners already connecting. Let its scheduler start
-                # before requesting a slot, within the original wake deadline.
-                scan = self.hass.async_create_background_task(
-                    self._scan_for_wake(), "LINAK idle wake scan"
-                )
-                await asyncio.wait({scan}, timeout=0.2)
+                budget = PROXY_FIRST_WAKE_SECONDS
+                if not self._fixed_esphome_path():
+                    budget = FIRST_WAKE_SECONDS
+                    scan = self.hass.async_create_background_task(
+                        self._scan_for_wake(), "LINAK idle wake scan"
+                    )
+                    await asyncio.wait({scan}, timeout=0.2)
                 if self._wake_cancelled or self._closed or not self.connection_wanted:
                     raise UpdateFailed
-                await self._refresh_for_wake(deadline)
+                await self._refresh_for_wake(deadline, budget)
                 if not self._wake_valid(action, deadline, old_offset, old_memories):
                     raise UpdateFailed
                 outcome = "ready"
@@ -342,7 +367,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 translation_domain=DOMAIN, translation_key="control_unavailable"
             ) from err
         finally:
-            self._record_wake(started, outcome)
+            self._record_wake(started, outcome, budget)
             self.waking = False
             if (
                 self.idle_enabled
@@ -769,7 +794,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
 
     def _connection_adapter(self) -> str:
         """Alternate bonded and HA routes during recovery."""
-        prefer_bond = self._first_wake_connect or (
+        prefer_bond = self._first_wake_budget is not None or (
             self._recovery_task is asyncio.current_task()
             and self._recovery_failures % 2 == 0
         )
@@ -806,7 +831,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self.desk.device = device
         self.desk.adapter = self._connection_adapter()
         self.desk.allow_adapter_fallback = self.adapter == AUTO
-        self.desk.wake_connect_timeout = 9 if self._first_wake_connect else None
+        self.desk.wake_connect_timeout = self._first_wake_budget
         return self.desk
 
     @callback

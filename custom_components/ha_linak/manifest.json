@@ -2,7 +2,8 @@
   "domain": "ha_linak",
   "name": "LINAK",
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "http"
   ],
   "bluetooth": [
     {

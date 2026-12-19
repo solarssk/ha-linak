@@ -12,3 +12,4 @@ coverage.xml
 junit.xml
 .DS_Store
 *.egg-info/
+/lcov.info

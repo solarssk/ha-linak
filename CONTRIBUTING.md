@@ -92,9 +92,11 @@ python -m pip install -r requirements-dev.txt
 
 ### Run the full validation block
 
-Run these checks after your final patch and before pushing:
+Run these checks after your final patch and before pushing. The dashboard tests require Node.js 24 or newer and use a simulated DOM.
 
 ```sh
+npm ci --prefix tests/frontend --ignore-scripts
+node --test tests/frontend/card.test.mjs
 python -m pytest
 python -m ruff check .
 python -m ruff format --check .

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bundle the LINAK Desk dashboard card and its English and Polish visual editor.
+
 ## 0.2.0-rc.8
 
 - Explain separate ESPHome proxy pairing during setup and adapter changes.

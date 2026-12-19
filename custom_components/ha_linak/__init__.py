@@ -15,6 +15,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from .client import REFRESH_TIMEOUT
 from .const import DOMAIN
 from .coordinator import LinakCoordinator
+from .dashboard import async_register_card
 from .naming import DEFAULT_NAME
 from .ownership import has_idasen_conflict
 from .services import register_services
@@ -31,12 +32,10 @@ FIRST_REFRESH_TIMEOUT = REFRESH_TIMEOUT
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
-# HA requires the async setup hook even when registration itself does not await.
-async def async_setup(  # NOSONAR(S7503) HA coroutine contract
-    hass: HomeAssistant, _config: ConfigType
-) -> bool:
-    """Register explicit diagnostic reads without starting Bluetooth work."""
+async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
+    """Register services and the dashboard card without Bluetooth work."""
     register_services(hass)
+    await async_register_card(hass)
     return True
 
 

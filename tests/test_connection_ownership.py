@@ -1286,3 +1286,26 @@ async def test_idle_transport_timeout_retries_before_one_preset(hass, fails_agai
             assert connect.call_count == 3
             assert not motion_writes(fake)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("residual", [False, True])
+async def test_completed_move_rechecks_only_residual_speed(hass, residual):
+    fake = MotionBleak()
+    entry = await add_entry(hass)
+    with radio(fake), patch(FAST, 0):
+        await start(hass, entry)
+        coordinator = entry.runtime_data
+        samples = []
+
+        async def sample(_uuid):
+            moving = residual and not samples and fake.target_written.is_set()
+            if fake.target_written.is_set():
+                samples.append(fake.position)
+            return struct.pack("<HH", fake.position, 784 if moving else 0)
+
+        with patch.object(fake, "read_gatt_char", side_effect=sample):
+            await coordinator.async_move_to_cm(83)
+        assert samples == [fake.position] * (2 if residual else 1)
+        assert coordinator.desk.state.position == PositionSample(fake.position, 0)
+        assert coordinator.desk.last_control_result == "completed"
+        await hass.config_entries.async_unload(entry.entry_id)

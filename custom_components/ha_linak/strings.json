@@ -11,7 +11,7 @@
           "bluetooth_adapter": "Bluetooth adapter"
         },
         "data_description": {
-          "bluetooth_adapter": "Auto lets Home Assistant choose. Selecting an adapter or proxy disables fallback. The panel may need pairing again."
+          "bluetooth_adapter": "Auto lets Home Assistant choose. Selecting an adapter or proxy disables fallback. For the first connection through a new proxy, put the panel in pairing mode. The proxy does not inherit local Bluetooth pairing."
         }
       },
       "connect": {
@@ -385,7 +385,7 @@
       },
       "adapter": {
         "title": "Bluetooth adapter",
-        "description": "Auto lets Home Assistant choose. Selecting an adapter or proxy disables fallback. The panel may need pairing again.",
+        "description": "Auto lets Home Assistant choose. Selecting an adapter or proxy disables fallback. For the first connection through a new proxy, put the panel in pairing mode. The proxy does not inherit local Bluetooth pairing.",
         "data": {
           "bluetooth_adapter": "Bluetooth adapter"
         }

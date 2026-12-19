@@ -55,6 +55,13 @@ jobs:
         run: >-
           python -m pip install --only-binary :all: --no-binary pyric --no-build-isolation --require-hashes -r .github/locks/test.txt
       - run: python -m pytest --cov --cov-report=xml --junitxml=junit.xml
+      - name: Test dashboard controls
+        run: |
+          npm ci --prefix tests/frontend --ignore-scripts --no-audit --no-fund
+          node --experimental-test-coverage --test \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=lcov.info \
+            --test-coverage-include='custom_components/ha_linak/frontend/*.js' tests/frontend/card.test.mjs
       - name: Fuzz pure protocol decoders
         run: python fuzz/fuzz_protocol.py --duration-seconds 30
       - name: Keep coverage and test reports
@@ -63,6 +70,7 @@ jobs:
           name: test-reports
           path: |
             coverage.xml
+            lcov.info
             junit.xml
           retention-days: 7
           if-no-files-found: error
@@ -244,7 +252,7 @@ jobs:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         with:
           token: ${{ env.CODECOV_TOKEN }}
-          files: coverage.xml
+          files: coverage.xml,lcov.info
           disable_search: true
           fail_ci_if_error: false
       - name: Upload test results to Codecov

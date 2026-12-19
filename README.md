@@ -36,6 +36,8 @@ Check the model on the panel label. [Testing another model](docs/device-support.
 
 ## 🏠 Your desk on the dashboard
 
+After setting up the integration, refresh the page. Choose **Edit dashboard → Add card → LINAK Desk**, select your desk and save. Expand **Appearance**, **Saved positions** or **Connection** to customize the card. **Stop** replaces the height control while a move is being prepared or executed. The card comes with the integration. No separate resource or YAML is required.
+
 Add **Height** to a standard Home Assistant card to see the desk's current position. Use the height slider to choose a working height, or a stored-position button to switch between sitting and standing.
 
 The integration runs directly on your Home Assistant host over Bluetooth. You don't need a phone app, Mac or separate bridge.

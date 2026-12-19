@@ -2,6 +2,10 @@
 
 LINAK is a native Home Assistant integration for HA 2026.11.0 or newer, installed through the built-in Marketplace or copied manually. Home Assistant owns discovery and automatic adapter selection. One coordinator and one BLE client own each configured desk. The initial hardware target is DPG1C, not every LINAK actuator or product family.
 
+## Dashboard card
+
+When the frontend is loaded, domain setup serves a single JavaScript file and registers its content-versioned URL with Home Assistant. Desk reloads do not add resources or edit dashboards. The editor uses Home Assistant’s ha-form selectors and groups entities by device and translation key. Existing cards keep their explicit entity mappings. New cards leave wake on view off by default. Below 380 CSS pixels the card places the height above the controls and hides the illustration. Connection updates and errors share a fixed-height header. The connection sensor’s waking attribute keeps the card in the connecting state when another view has already requested a read. A single CSS animation acknowledges a position request without delaying the service call. Reduced motion keeps the highlight only.
+
 ## Component boundaries
 
 An entity requests an operation through the coordinator. It never creates a Bluetooth connection itself.

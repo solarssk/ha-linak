@@ -36,6 +36,8 @@ Sprawdź model na etykiecie panelu. [Instrukcja testowania kolejnego modelu](doc
 
 ## 🏠 Biurko na pulpicie
 
+Po skonfigurowaniu integracji odśwież stronę. Wybierz **Edytuj pulpit → Dodaj kartę → LINAK Desk**, wskaż biurko i zapisz kartę. Rozwiń **Wygląd**, **Zapamiętane pozycje** lub **Połączenie**, aby dostosować kartę. Podczas przygotowania i wykonywania ruchu przycisk **Stop** zastępuje przycisk ustawiania wysokości. Karta instaluje się razem z integracją. Nie musisz dodawać zasobu ani edytować YAML.
+
 Dodaj **Wysokość** do standardowej karty Home Assistanta, aby widzieć aktualną pozycję biurka. Suwakiem wybierzesz wysokość do pracy, a przyciskami zapisanych pozycji przejdziesz między siedzeniem a staniem.
 
 Integracja działa przez Bluetooth bezpośrednio na urządzeniu z Home Assistantem. Nie potrzebujesz aplikacji telefonu, Maca ani osobnego mostka.

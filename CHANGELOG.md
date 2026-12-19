@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Start a known, manually selected ESPHome proxy directly and retry a stalled connection sooner within the existing wake deadline.
+
 ## 0.2.0-rc.8
 
 - Explain separate ESPHome proxy pairing during setup and adapter changes.

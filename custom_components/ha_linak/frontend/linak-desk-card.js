@@ -120,166 +120,172 @@ class DeskEditor extends HTMLElement {
   }
   update() {
     if (!this.h || !this.c) return;
-    const h = this.h,
-      c = this.c,
-      T = (a, b) => (pl(h) ? a : b),
-      r = this.shadowRoot;
+    const t = (a, b) => (pl(this.h) ? a : b);
     if (!this.list) {
-      r.textContent = T("Szukam biurek…", "Finding desks…");
+      this.shadowRoot.textContent = t("Szukam biurek…", "Finding desks…");
       return;
     }
-    const current = this.list.find((d) => d.height === c.height && c.height);
-    const key = JSON.stringify([
-      h.language,
-      current?.device_id,
-      c.height,
-      !!readyConfig(c),
-    ]);
+    const choices = this.list.filter(readyConfig);
+    if (!choices.length && !readyConfig(this.c)) {
+      this.shadowRoot.textContent = this.error
+        ? t("Nie udało się pobrać biurek.", "Could not load desks.")
+        : t(
+            "Dodaj biurko w integracji LINAK i włącz sterowanie.",
+            "Add a LINAK desk and enable its controls.",
+          );
+      return;
+    }
+    if (!this.form) {
+      this.form = document.createElement("ha-form");
+      this.form.computeLabel = (field) => field.label;
+      this.form.computeHelper = (field) => field.helper;
+      this.form.addEventListener("value-changed", (event) => {
+        event.stopPropagation();
+        this.change(event.detail.value);
+      });
+      this.shadowRoot.replaceChildren(this.form);
+    }
+    const current = choices.find((d) => d.height === this.c.height);
+    const options = choices.map((d) => ({
+      value: d.device_id,
+      label: titleFor(this.h, d.device_id),
+    }));
+    const schema = [
+      {
+        name: "device",
+        label: t("Biurko", "Desk"),
+        required: true,
+        selector: { select: { options, mode: "dropdown" } },
+      },
+    ];
+    const data = { device: current?.device_id };
+    if (readyConfig(this.c)) this.options(schema, data, current, t);
+    this.form.hass = this.h;
+    const key = JSON.stringify(schema);
     if (key !== this.layout) {
       this.layout = key;
-      r.innerHTML = `<style>
-   :host{display:block;color:var(--primary-text-color);font:inherit;--edge:var(--divider-color,#8884)}
-   *{box-sizing:border-box}section{display:grid;gap:12px;padding:16px 0;border-bottom:1px solid var(--edge)}section:first-of-type{padding-top:6px}section:last-child{border:0}
-   label,legend{font-size:14px;font-weight:500;line-height:1.35}label.field{display:grid;gap:6px}
-   input,select{font:inherit;font-weight:400;color:inherit;min-width:0}
-   input[type=text],select{border:1px solid var(--edge);background:var(--card-background-color,#fff);border-radius:10px;width:100%;padding:10px;min-height:44px}
-   p{font-size:13px;line-height:1.45;color:var(--secondary-text-color);margin:0}
-   .row{display:grid;grid-template-columns:24px minmax(0,1fr) 64px;gap:10px;align-items:center}
-   .cm{text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:var(--secondary-text-color)}
-   input[type=checkbox]{accent-color:var(--primary-color);width:20px;height:20px;cursor:pointer;margin:0}
-   input:focus-visible,select:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}
-   .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;cursor:pointer}
-   .switch input{appearance:none;flex:none;width:40px;height:24px;background:#8888;border-radius:20px;padding:3px}
-   .switch input:checked{background:var(--primary-color,#1976d2)}.switch input:before{content:'';display:block;background:white;width:18px;height:18px;border-radius:50%}.switch input:checked:before{transform:translateX(16px)}
-   .swatches{display:flex;gap:8px;flex-wrap:wrap}.swatches label{display:flex;align-items:center;gap:6px;border:1px solid var(--edge);padding:7px 10px;border-radius:24px;cursor:pointer;font-size:13px}
-   .swatches label:has(:checked){box-shadow:inset 0 0 0 2px var(--primary-color)}.swatches input{appearance:none;margin:0;border-radius:50%;height:19px;width:19px}
-   [hidden]{display:none!important}.off{opacity:.6}
-   </style>
-   <section><label class="field">${T("Biurko", "Desk")}<select id="device"></select></label><p id="guide"></p></section>
-   <div id="options">
-   <section><label class="field">${T("Nazwa na karcie", "Card title")}<input type="text" id="title" maxlength="40" placeholder="LINAK Desk"></label>
-   <label>${T("Kolor karty", "Card colour")}</label><div class="swatches">${Object.entries(
-     palette,
-   )
-     .map(
-       ([v, colors], i) =>
-         `<label><input type="radio" name="theme" value="${v}" style="background:${colors[0]}">${T(["Ocean", "Las", "Grafit"][i], ["Ocean", "Forest", "Slate"][i])}</label>`,
-     )
-     .join("")}</div></section>
-   <section id="memory"><label>${T("Zapamiętane pozycje", "Saved positions")}</label>
-   <p>${T("Zaznacz widoczne przyciski i nadaj im nazwy. Wysokości pochodzą z pamięci biurka.", "Choose which buttons to show and name them. Heights come from the desk memory.")}</p>
-   ${slots.map((i) => `<div class="row"><input type="checkbox" id="show${i}" aria-label="${T("Pokaż pozycję", "Show position")} ${i + 1}"><input type="text" maxlength="24" id="name${i}" aria-label="${T("Nazwa pozycji", "Position name")} ${i + 1}" placeholder="${T("Pozycja", "Position")} ${i + 1}"><span id="cm${i}" class="cm"></span></div>`).join("")}
-   </section>
-   <section><label class="switch">${T("Pokaż suwak wysokości", "Show height slider")}<input id="slider" type="checkbox"></label>
-   <label class="switch">${T("Połącz po otwarciu widoku", "Connect when the view opens")}<input id="wake" type="checkbox"></label>
-   <p>${T("Włączenie może zapalić wyświetlacz. Biurko pozostaje nieruchome. Wyłącz, aby łączyć się dopiero po kliknięciu.", "This can light the display without moving the desk. Leave off to connect only on request.")}</p>
-   </section></div>`;
-      const select = r.querySelector("#device");
-      select.add(new Option(T("Wybierz biurko…", "Select a desk…"), ""));
-      for (const d of this.list) {
-        const option = new Option(
-          titleFor(h, d.device_id) +
-            (readyConfig(d)
-              ? ""
-              : T(" (brak sterowania)", " (controls missing)")),
-          d.device_id,
-        );
-        option.disabled = !readyConfig(d);
-        select.add(option);
-      }
-      select.onchange = () => {
-        const d = this.list.find((x) => x.device_id === select.value);
-        if (!d) {
-          select.value = current?.device_id || "";
-          return;
-        }
-        const same = d.height === this.c.height;
-        this.emit({
-          ...d,
-          presets: d.presets.map((p, i) => ({
-            ...p,
-            ...(same
-              ? {
-                  label: this.c.presets[i]?.label || "",
-                  hidden: !!this.c.presets[i]?.hidden,
-                }
-              : {}),
-          })),
-          wake_on_view: same ? (this.c.wake_on_view ?? true) : false,
-        });
-      };
-      r.querySelector("#title").oninput = (e) =>
-        this.emit({ title: e.target.value });
-      r.querySelectorAll("[name=theme]").forEach(
-        (x) => (x.onchange = () => this.emit({ theme: x.value })),
-      );
-      for (const i of slots) {
-        const update = (patch) =>
-          this.emit({
-            presets: this.c.presets.map((p, j) =>
-              i === j ? { ...p, ...patch } : p,
-            ),
-          });
-        r.querySelector("#show" + i).onchange = (e) =>
-          update({ hidden: !e.target.checked });
-        r.querySelector("#name" + i).oninput = (e) =>
-          update({ label: e.target.value });
-      }
-      r.querySelector("#slider").onchange = (e) =>
-        this.emit({ show_slider: e.target.checked });
-      r.querySelector("#wake").onchange = (e) =>
-        this.emit({ wake_on_view: e.target.checked });
+      this.form.schema = schema;
     }
-    const get = (id) => r.getElementById(id);
-    get("device").value = current?.device_id || "";
-    get("guide").textContent = this.guide(T, current);
-    this.updateOptions(c, h, r, get, current);
+    this.form.data = data;
   }
-  guide(T, current) {
-    if (this.error)
-      return T(
-        "Nie udało się pobrać biurek. Otwórz edytor ponownie.",
-        "Could not load desks. Reopen the editor.",
-      );
-    if (!this.list.some(readyConfig))
-      return T(
-        "Dodaj biurko w integracji LINAK i włącz encje sterowania.",
-        "Add a desk in the LINAK integration and enable its controls.",
-      );
-    if (current)
-      return T(
-        "Podgląd nie wysyła poleceń do biurka.",
-        "Preview does not send commands to the desk.",
-      );
-    return T(
-      "Wybierz urządzenie, aby przypisać jego przyciski i czujniki.",
-      "Select a device to link its buttons and sensors.",
+  options(schema, data, current, t) {
+    const c = this.c;
+    const sliderOnly = c.presets.every((p) => p.hidden);
+    Object.assign(data, {
+      title: c.title ?? "",
+      theme: c.theme ?? "ocean",
+      show_slider: sliderOnly || c.show_slider !== false,
+      wake_on_view: c.wake_on_view ?? !c.device_id,
+    });
+    schema.push({
+      name: "title",
+      label: t("Nazwa karty", "Card title"),
+      selector: { text: { maxlength: 40 } },
+    });
+    const group = (name, label, icon, fields) => ({
+      type: "expandable",
+      name,
+      label,
+      icon,
+      flatten: true,
+      schema: fields,
+    });
+    const options = Object.keys(palette).map((value, i) => ({
+      value,
+      label: t(["Ocean", "Las", "Grafit"][i], ["Ocean", "Forest", "Slate"][i]),
+    }));
+    schema.push(
+      group("appearance", t("Wygląd", "Appearance"), "mdi:palette-outline", [
+        {
+          name: "theme",
+          label: t("Kolor karty", "Card colour"),
+          selector: { select: { options, mode: "dropdown" } },
+        },
+        {
+          name: "show_slider",
+          label: t("Pokaż suwak wysokości", "Show height slider"),
+          disabled: sliderOnly,
+          selector: { boolean: {} },
+        },
+      ]),
     );
-  }
-  updateOptions(c, h, r, get, current) {
-    get("options").hidden = !readyConfig(c);
-    if (!readyConfig(c)) return;
-    const setText = (el, v) => {
-      if (el.value !== v && r.activeElement !== el) el.value = v;
-    };
-    setText(get("title"), c.title || "");
-    for (const x of r.querySelectorAll("[name=theme]"))
-      x.checked = x.value === (c.theme || "ocean");
-    get("slider").checked = c.show_slider !== false;
-    get("slider").disabled = c.presets.every((p) => p.hidden);
-    get("wake").checked = c.wake_on_view ?? !c.device_id;
-    get("wake").disabled = !(current?.refresh || c.refresh);
-    get("memory").hidden = !c.presets.length;
-    for (const i of slots) {
-      get("show" + i).closest(".row").hidden = !c.presets[i];
-      if (!c.presets[i]) continue;
-      const p = c.presets[i],
-        n = h.states[p.height]?.state;
-      get("show" + i).checked = !p.hidden;
-      setText(get("name" + i), p.label || "");
-      get("name" + i).disabled = !!p.hidden;
-      get("cm" + i).textContent = n && Number.isFinite(+n) ? n + " cm" : "—";
+    if (c.presets.length) {
+      const fields = c.presets.flatMap((p, i) => {
+        const show = "show" + i,
+          name = "name" + i;
+        data[show] = !p.hidden;
+        data[name] = p.label ?? "";
+        const value = this.h.states[p.height]?.state;
+        const height =
+          value && Number.isFinite(Number(value)) ? " · " + value + " cm" : "";
+        const result = [
+          {
+            name: show,
+            label: t("Pozycja ", "Position ") + (i + 1) + height,
+            selector: { boolean: {} },
+          },
+        ];
+        if (!p.hidden)
+          result.push({
+            name,
+            label: t("Nazwa pozycji ", "Position name ") + (i + 1),
+            selector: { text: { maxlength: 40 } },
+          });
+        return result;
+      });
+      schema.push(
+        group(
+          "memory",
+          t("Zapamiętane pozycje", "Saved positions"),
+          "mdi:star-outline",
+          fields,
+        ),
+      );
     }
+    if (current?.refresh || c.refresh)
+      schema.push(
+        group(
+          "connection_settings",
+          t("Połączenie", "Connection"),
+          "mdi:bluetooth",
+          [
+            {
+              name: "wake_on_view",
+              label: t(
+                "Połącz po otwarciu widoku",
+                "Connect when the view opens",
+              ),
+              helper: t(
+                "Może włączyć wyświetlacz biurka.",
+                "This may turn on the desk display.",
+              ),
+              selector: { boolean: {} },
+            },
+          ],
+        ),
+      );
+  }
+  change(value) {
+    const desk = this.list.find(
+      (d) => d.device_id === value.device && readyConfig(d),
+    );
+    if (desk && desk.height !== this.c.height) {
+      this.emit({ ...desk, wake_on_view: false });
+      return;
+    }
+    if (!readyConfig(this.c)) return;
+    const data = { ...this.form.data, ...value };
+    this.emit({
+      title: data.title ?? "",
+      theme: data.theme,
+      show_slider: data.show_slider,
+      wake_on_view: data.wake_on_view,
+      presets: this.c.presets.map((p, i) => ({
+        ...p,
+        label: data["name" + i] ?? "",
+        hidden: !data["show" + i],
+      })),
+    });
   }
   emit(patch) {
     const desk = this.list.find(
@@ -439,13 +445,13 @@ class RecmediaLinakDeskCard extends HTMLElement {
       .preset{min-height:44px;border-radius:999px;justify-content:center;text-align:center;gap:6px;padding:9px 12px;background:#edf7ff;color:#17384f;border:1px solid #ffffff50;box-shadow:0 3px 14px #00000028}.preset:disabled{background:#edf7ff20;color:#d0e3f0;box-shadow:none;border-color:#ffffff18}.preset ha-icon{display:none}.preset>span{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:0}
       .preset .label{font-size:12px;color:inherit;white-space:nowrap}.preset .number{font-size:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
       .preset.active{background:#a9d8ff;color:#12344b;border-color:#eaf5ff}.preset.active ha-icon{color:var(--primary-color)}
-      .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.action{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-weight:500}.action ha-icon{--mdc-icon-size:18px}.stop{color:var(--error-color,#db4437);border:1px solid color-mix(in srgb,var(--error-color,#db4437) 65%,transparent);background:transparent}.stop:disabled{color:var(--error-color,#db4437);opacity:.42}
+      .actions{display:grid;grid-template-columns:1fr;margin-top:8px}.action{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-weight:500}.action ha-icon{--mdc-icon-size:18px}.stop{color:var(--error-color,#db4437);border:1px solid color-mix(in srgb,var(--error-color,#db4437) 65%,transparent);background:transparent}.stop:disabled{color:var(--error-color,#db4437);opacity:.42}
       .stop ha-icon{--mdc-icon-size:18px}.message{font-size:12px;line-height:1.4;margin-top:8px;color:var(--secondary-text-color);overflow-wrap:anywhere}.message:empty{display:none}
       @container (max-width:320px){.preset{padding:8px}.preset>span{flex-direction:column;align-items:center;gap:2px}.preset .label{font-size:11px}.hero{min-height:210px}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
       .preset .label{font-weight:500}:host([data-preview]) .preset:not(.active){background:#edf7ff;color:#17384f;opacity:1}.preset .number{font-size:14px}.header>span:first-child{min-width:0;overflow-wrap:anywhere}
       .preset[hidden],.actions [hidden],#refresh[hidden]{display:none!important}
       .preset .label{min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.15}
-      .preset .number{flex:none}.actions:has(#toggle[hidden]){grid-template-columns:1fr}
+      .preset .number{flex:none}.actions:has(#toggle[hidden]):has(#stop[hidden]){display:none}
       .action.stop:not(:disabled){background:#b72539;color:white;border:0}
       .status{flex:none}.status.online{color:#8ce5c5}
       #refresh{display:grid;place-items:center;width:40px;height:40px;min-height:40px;color:inherit;padding:0}
@@ -476,7 +482,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       </div>
       <div class="actions">
       <button id="toggle" class="action" disabled aria-expanded="false" aria-controls="targetpanel"><ha-icon icon="mdi:tune-variant"></ha-icon><span>Set height</span></button>
-      <button id="stop" class="action stop" disabled><ha-icon icon="mdi:stop"></ha-icon>Stop</button>
+      <button id="stop" class="action stop" hidden disabled><ha-icon icon="mdi:stop"></ha-icon><span>Stop</span></button>
       </div>
       <div id="message" class="message" role="status" aria-live="polite"></div></ha-card>`;
     this._el = {};
@@ -964,16 +970,26 @@ class RecmediaLinakDeskCard extends HTMLElement {
         i < 2 ? "mdi:chair-rolling" : "mdi:arrow-up-bold",
       );
     });
-    e.stop.disabled =
-      locked || this._hass.connected === false || !this._available(c.stop);
-    e.message.textContent = this._statusMessage(locked, connected, operation);
+    this._renderStop(locked, operation);
+    e.message.textContent = locked
+      ? ""
+      : this._statusMessage(connected, operation);
   }
-  _statusMessage(locked, connected, operation) {
-    if (locked)
-      return this._text(
-        "Podgląd · sterowanie wyłączone",
-        "Preview · controls disabled",
-      );
+  _renderStop(locked, operation) {
+    const { stop, toggle } = this._el;
+    const active = !locked && (this._busy() || this._requestingMove);
+    stop.hidden = !active;
+    if (active) toggle.hidden = true;
+    stop.disabled =
+      !active ||
+      this._hass.connected === false ||
+      !this._available(this._config.stop);
+    stop.querySelector("span").textContent =
+      operation === "stopping"
+        ? this._text("Zatrzymywanie…", "Stopping…")
+        : "Stop";
+  }
+  _statusMessage(connected, operation) {
     if (this._message) return this._message;
     if (this._preparing)
       return this._text("Odświeżam wysokość…", "Refreshing height…");
@@ -1021,6 +1037,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       return;
     if (stop) this._visitToken = null;
     if (!stop) {
+      this._requestingMove = true;
       this._pending = true;
       this._draft = null;
       this._expanded = false;
@@ -1035,6 +1052,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
         (e?.message || "Home Assistant error");
     } finally {
       if (!stop) {
+        this._requestingMove = false;
         setTimeout(() => {
           this._pending = false;
           this._render();

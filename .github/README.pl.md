@@ -233,7 +233,7 @@ Po zatwierdzeniu zobaczysz ekran postępu. Poczekaj do **60 sekund** na połącz
 
 ## 🏠 Na co dzień
 
-Po skonfigurowaniu integracji odśwież stronę. Wybierz **Edytuj pulpit → Dodaj kartę → LINAK Desk**, wskaż biurko i zapisz kartę. W edytorze możesz zmienić nazwy pozycji i ukryć suwak. Karta instaluje się razem z integracją. Nie musisz dodawać zasobu ani edytować YAML.
+Po skonfigurowaniu integracji odśwież stronę. Wybierz **Edytuj pulpit → Dodaj kartę → LINAK Desk**, wskaż biurko i zapisz kartę. Rozwiń **Wygląd**, **Zapamiętane pozycje** lub **Połączenie**, aby dostosować kartę. Podczas przygotowania i wykonywania ruchu przycisk **Stop** zastępuje przycisk ustawiania wysokości. Karta instaluje się razem z integracją. Nie musisz dodawać zasobu ani edytować YAML.
 
 - Znajdziesz czujniki w **Ustawienia → Urządzenia i usługi → LINAK**.
 - Dodaj wysokość biurka do pulpitu za pomocą standardowej karty HA.

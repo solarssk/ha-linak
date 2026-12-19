@@ -11,12 +11,17 @@ Object.assign(globalThis, {
   HTMLElement: window.HTMLElement,
   CustomEvent: window.CustomEvent,
   IntersectionObserver: window.IntersectionObserver,
-  Option: function Option(text, value) {
-    return Object.assign(document.createElement("option"), { text, value });
-  },
 });
 await import("../../custom_components/ha_linak/frontend/linak-desk-card.js");
 const Card = customElements.get("recmedia-linak-desk-card");
+
+function edit(form, patch) {
+  form.dispatchEvent(
+    new CustomEvent("value-changed", {
+      detail: { value: { ...form.data, ...patch } },
+    }),
+  );
+}
 
 function fixture(...devices) {
   const states = {},
@@ -65,23 +70,24 @@ test("picker and editor resolve one desk without sending commands", async () => 
   editor.hass = h;
   await new Promise((resolve) => setImmediate(resolve));
   const root = editor.shadowRoot;
-  assert.match(root.textContent, /Zapamiętane pozycje/);
+  const form = root.querySelector("ha-form");
+  assert.equal(
+    form.schema.find((field) => field.name === "memory").label,
+    "Zapamiętane pozycje",
+  );
   let result;
   editor.addEventListener("config-changed", (e) => {
     result = e.detail.config;
     editor.setConfig(result);
   });
-  const title = root.querySelector("#title");
-  title.value = "Desk";
-  title.dispatchEvent(new window.Event("input"));
+  edit(form, { title: "Desk" });
   assert.equal(result.title, "Desk");
-  const show0 = root.querySelector("#show0");
-  show0.checked = false;
-  show0.dispatchEvent(new window.Event("change"));
+  edit(form, { show0: false, name0: "Sit" });
   assert.equal(result.presets[0].hidden, true);
-  const slider = root.querySelector("#slider");
-  slider.checked = false;
-  slider.dispatchEvent(new window.Event("change"));
+  assert.equal(result.presets[0].label, "Sit");
+  edit(form, { show_slider: false, theme: "pine", wake_on_view: true });
+  assert.equal(result.theme, "pine");
+  assert.equal(result.wake_on_view, true);
   assert.equal(result.show_slider, false);
   assert.deepEqual(h.calls, []);
 });
@@ -98,13 +104,12 @@ test("multiple desks require explicit selection using registry fallback", async 
   editor.setConfig(config);
   editor.hass = h;
   await new Promise((resolve) => setImmediate(resolve));
-  const select = editor.shadowRoot.querySelector("select");
+  const select = editor.shadowRoot.querySelector("ha-form");
   let result;
   editor.addEventListener("config-changed", (e) => {
     result = e.detail.config;
   });
-  select.value = "two";
-  select.dispatchEvent(new window.Event("change"));
+  edit(select, { device: "two" });
   assert.equal(result.stop, "button.two_stop");
   assert.equal(result.presets[0].button, "button.two_go_to_memory_1");
   assert.deepEqual(h.calls, []);
@@ -119,14 +124,21 @@ test("preview blocks actions and live Stop can interrupt a preset", async () => 
   card.hass = h;
   document.body.append(card);
   const root = card.shadowRoot;
+  const stop = root.querySelector("#stop");
+  assert.ok(stop.hidden);
+  assert.equal(root.querySelector("#message").textContent, "");
   const press = () => root.querySelector(".preset").click();
   press();
   root.querySelector("#refresh").click();
   assert.deepEqual(h.calls, []);
   card.preview = false;
   card.hass = h;
+  assert.ok(stop.hidden);
+  stop.click();
+  assert.deepEqual(h.calls, []);
   press();
-  root.querySelector("#stop").click();
+  assert.equal(stop.hidden, false);
+  stop.click();
   assert.deepEqual(
     h.calls.map((args) => args[2].entity_id),
     [config.presets[0].button, config.stop],
@@ -169,7 +181,9 @@ for (const count of [0, 1, 2, 3]) {
     editor.hass = h;
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(
-      editor.shadowRoot.querySelector("#memory").hidden,
+      !editor.shadowRoot
+        .querySelector("ha-form")
+        .schema.some((field) => field.name === "memory"),
       count === 0,
     );
     const card = new Card();
@@ -183,3 +197,38 @@ for (const count of [0, 1, 2, 3]) {
     assert.deepEqual(h.calls, []);
   });
 }
+
+test("Stop follows the HA operation and stays hidden in preview", () => {
+  const h = fixture("one");
+  const config = Card.getStubConfig(h);
+  const card = new Card();
+  card.setConfig(config);
+  const stop = card.shadowRoot.querySelector("#stop");
+  const toggle = card.shadowRoot.querySelector("#toggle");
+  for (const phase of [
+    "idle",
+    "preparing",
+    "moving",
+    "stopping",
+    "completed",
+    "interrupted",
+    "failed",
+  ]) {
+    h.states[config.operation].state = phase;
+    card.hass = h;
+    const active = ["preparing", "moving", "stopping"].includes(phase);
+    assert.equal(stop.hidden, !active);
+    assert.equal(toggle.hidden, active);
+    assert.equal(stop.disabled, !active);
+    card.preview = true;
+    assert.ok(stop.hidden);
+    assert.ok(stop.disabled);
+    assert.equal(card.shadowRoot.querySelector("#message").textContent, "");
+    card.preview = false;
+  }
+  h.states[config.connection].state = "off";
+  h.states[config.stop].state = "unavailable";
+  card.hass = h;
+  assert.ok(stop.hidden);
+  assert.deepEqual(h.calls, []);
+});

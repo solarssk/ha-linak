@@ -233,7 +233,7 @@ After submitting, allow up to **60 seconds** for connection and another **10 sec
 
 ## 🏠 Everyday use
 
-After setting up the integration, refresh the page. Choose **Edit dashboard → Add card → LINAK Desk**, select your desk and save. Use the visual editor to rename positions or hide the slider. The card comes with the integration. No separate resource or YAML is required.
+After setting up the integration, refresh the page. Choose **Edit dashboard → Add card → LINAK Desk**, select your desk and save. Expand **Appearance**, **Saved positions** or **Connection** to customize the card. **Stop** replaces the height control while a move is being prepared or executed. The card comes with the integration. No separate resource or YAML is required.
 
 - Find your sensors under **Settings → Devices & services → LINAK**.
 - Add the height sensor to your dashboard with a standard HA card.

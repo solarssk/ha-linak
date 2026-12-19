@@ -332,3 +332,142 @@ test("a newly opened card reflects an ongoing wake without sending a second requ
   assert.equal(root.querySelector(".preset").disabled, false);
   assert.deepEqual(h.calls, []);
 });
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test("an empty card and editor distinguish missing desks from registry failures", async (t) => {
+  t.mock.getter(globalThis, "navigator", () => ({ language: "" }));
+  const h = fixture();
+  delete h.language;
+  const card = new Card();
+  card.setConfig({});
+  card.hass = h;
+  assert.match(card.shadowRoot.textContent, /Select a desk/);
+  assert.equal(card.getCardSize(), 5);
+  assert.deepEqual(card.getGridOptions(), {
+    columns: 12,
+    min_columns: 6,
+    rows: "auto",
+  });
+  for (const fail of [false, true]) {
+    h.callWS = async () => {
+      if (fail) throw new Error("offline");
+      return [];
+    };
+    const editor = Card.getConfigElement();
+    editor.setConfig({});
+    editor.hass = h;
+    await settle();
+    assert.match(
+      editor.shadowRoot.textContent,
+      fail ? /Could not load/ : /Add a LINAK/,
+    );
+  }
+});
+
+test("legacy refresh resolves the matching desk and reports read failures", async () => {
+  const h = fixture("one");
+  const { refresh, ...config } = Card.getStubConfig(h);
+  const card = new Card();
+  card.setConfig(config);
+  card.hass = h;
+  card.hass = h;
+  await settle();
+  const root = card.shadowRoot;
+  const read = root.querySelector("#refresh");
+  read.click();
+  read.click();
+  await settle();
+  assert.deepEqual(h.calls, [["button", "press", { entity_id: refresh }]]);
+  h.callService = async () => {
+    throw new Error("offline");
+  };
+  read.click();
+  await settle();
+  assert.match(root.querySelector("#message").textContent, /odczytać/);
+  root.querySelector(".preset").click();
+  await settle();
+  assert.match(root.querySelector("#message").textContent, /offline/);
+  assert.equal(root.querySelector(".selected"), null);
+});
+
+test("Escape discards the slider draft and invalid limits block adjustment", () => {
+  const h = fixture("one");
+  const config = Card.getStubConfig(h);
+  const card = new Card();
+  card.setConfig(config);
+  card.hass = h;
+  const root = card.shadowRoot;
+  root.querySelector("#toggle").click();
+  const panel = root.querySelector("#targetpanel");
+  assert.equal(panel.hidden, false);
+  panel.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
+  assert.equal(panel.hidden, true);
+  h.states[config.target].attributes = {};
+  card.hass = h;
+  assert.equal(root.querySelector("#min").textContent, "—");
+  assert.equal(root.querySelector("#max").textContent, "—");
+  assert.deepEqual(h.calls, []);
+});
+
+test("wake on view retries one read, cancels on exit and never requests movement", async (t) => {
+  let visible;
+  t.mock.method(
+    globalThis,
+    "IntersectionObserver",
+    class {
+      constructor(callback) {
+        visible = (ratio) => callback([{ intersectionRatio: ratio }]);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = fixture("one");
+  const config = Card.getStubConfig(h);
+  h.states[config.connection].state = "off";
+  h.states[config.stop].state = "unavailable";
+  Object.assign(h.states[config.height].attributes, {
+    stale: true,
+    last_measured_at: "2026-01-01",
+  });
+  const card = new Card();
+  card.setConfig(config);
+  card.hass = h;
+  document.body.append(card);
+  t.after(() => card.remove());
+  visible(1);
+  t.mock.timers.tick(400);
+  assert.deepEqual(h.calls, []);
+  card.editMode = true;
+  card.setConfig({ ...config, wake_on_view: true });
+  t.mock.timers.tick(400);
+  assert.deepEqual(h.calls, []);
+  card.editMode = false;
+  t.mock.timers.tick(349);
+  assert.deepEqual(h.calls, []);
+  t.mock.timers.tick(1);
+  await settle();
+  const read = ["button", "press", { entity_id: config.refresh }];
+  assert.deepEqual(h.calls, [read]);
+  h.callService = async (...args) => {
+    h.calls.push(args);
+    throw new Error("offline");
+  };
+  for (const cancel of [true, false]) {
+    visible(0);
+    visible(1);
+    t.mock.timers.tick(350);
+    await settle();
+    if (cancel) visible(0);
+    t.mock.timers.tick(1000);
+    await settle();
+    assert.equal(h.calls.length, cancel ? 2 : 4);
+  }
+  assert.deepEqual(h.calls, [read, read, read, read]);
+  assert.match(
+    card.shadowRoot.querySelector("#message").textContent,
+    /Bluetooth/,
+  );
+});

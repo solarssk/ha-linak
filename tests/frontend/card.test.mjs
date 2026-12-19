@@ -155,3 +155,31 @@ test("slider requires confirmation and only addresses the selected desk", () => 
   ]);
   card.remove();
 });
+for (const count of [0, 1, 2, 3]) {
+  test("supports " + count + " reported positions", async () => {
+    const h = fixture("one");
+    for (let i = count + 1; i <= 4; i++) {
+      delete h.entities["sensor.one_memory_" + i];
+      delete h.entities["button.one_go_to_memory_" + i];
+    }
+    const config = Card.getStubConfig(h);
+    assert.equal(config.presets.length, count);
+    const editor = Card.getConfigElement();
+    editor.setConfig(config);
+    editor.hass = h;
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(
+      editor.shadowRoot.querySelector("#memory").hidden,
+      count === 0,
+    );
+    const card = new Card();
+    card.setConfig(config);
+    card.hass = h;
+    assert.equal(card.shadowRoot.querySelectorAll(".preset").length, count);
+    assert.equal(
+      card.shadowRoot.querySelector("#targetpanel").hidden,
+      count !== 0,
+    );
+    assert.deepEqual(h.calls, []);
+  });
+}

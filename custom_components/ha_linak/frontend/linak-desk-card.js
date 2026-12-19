@@ -1,18 +1,14 @@
 /* Original desk graphics from https://github.com/IhorSyerkov/linak-desk-card (src/table_top.png, table_middle.png, table_bottom.png).
 MIT License
-
 Copyright (c) 2020 Custom cards for Home Assistant
-
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights
 to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
-
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
-
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
@@ -37,7 +33,8 @@ const readyConfig = (c) =>
   c.target &&
   c.operation &&
   c.stop &&
-  c.presets?.length === 4 &&
+  Array.isArray(c.presets) &&
+  c.presets.length <= 4 &&
   c.presets.every((p) => p?.height && p?.button);
 const palette = {
   ocean: ["#174661", "#15364b", "#192e3e"],
@@ -76,10 +73,12 @@ function desks(h, entries) {
       target: id("number", "target_height"),
       stop: id("button", "stop"),
       refresh: id("button", "read_now"),
-      presets: slots.map((i) => ({
-        height: id("sensor", "memory_" + (i + 1)),
-        button: id("button", "go_to_memory_" + (i + 1)),
-      })),
+      presets: slots
+        .map((i) => ({
+          height: id("sensor", "memory_" + (i + 1)),
+          button: id("button", "go_to_memory_" + (i + 1)),
+        }))
+        .filter((p) => p.height && p.button),
     };
   });
 }
@@ -167,7 +166,7 @@ class DeskEditor extends HTMLElement {
          `<label><input type="radio" name="theme" value="${v}" style="background:${colors[0]}">${T(["Ocean", "Las", "Grafit"][i], ["Ocean", "Forest", "Slate"][i])}</label>`,
      )
      .join("")}</div></section>
-   <section><label>${T("Zapamiętane pozycje", "Saved positions")}</label>
+   <section id="memory"><label>${T("Zapamiętane pozycje", "Saved positions")}</label>
    <p>${T("Zaznacz widoczne przyciski i nadaj im nazwy. Wysokości pochodzą z pamięci biurka.", "Choose which buttons to show and name them. Heights come from the desk memory.")}</p>
    ${slots.map((i) => `<div class="row"><input type="checkbox" id="show${i}" aria-label="${T("Pokaż pozycję", "Show position")} ${i + 1}"><input type="text" maxlength="24" id="name${i}" aria-label="${T("Nazwa pozycji", "Position name")} ${i + 1}" placeholder="${T("Pozycja", "Position")} ${i + 1}"><span id="cm${i}" class="cm"></span></div>`).join("")}
    </section>
@@ -201,8 +200,8 @@ class DeskEditor extends HTMLElement {
             ...p,
             ...(same
               ? {
-                  label: this.c.presets[i].label || "",
-                  hidden: !!this.c.presets[i].hidden,
+                  label: this.c.presets[i]?.label || "",
+                  hidden: !!this.c.presets[i]?.hidden,
                 }
               : {}),
           })),
@@ -233,25 +232,31 @@ class DeskEditor extends HTMLElement {
     }
     const get = (id) => r.getElementById(id);
     get("device").value = current?.device_id || "";
-    get("guide").textContent = this.error
-      ? T(
-          "Nie udało się pobrać biurek. Otwórz edytor ponownie.",
-          "Could not load desks. Reopen the editor.",
-        )
-      : !this.list.some(readyConfig)
-        ? T(
-            "Dodaj biurko w integracji LINAK i włącz encje sterowania.",
-            "Add a desk in the LINAK integration and enable its controls.",
-          )
-        : current
-          ? T(
-              "Podgląd nie wysyła poleceń do biurka.",
-              "Preview does not send commands to the desk.",
-            )
-          : T(
-              "Wybierz urządzenie, aby przypisać jego przyciski i czujniki.",
-              "Select a device to link its buttons and sensors.",
-            );
+    get("guide").textContent = this.guide(T, current);
+    this.updateOptions(c, h, r, get, current);
+  }
+  guide(T, current) {
+    if (this.error)
+      return T(
+        "Nie udało się pobrać biurek. Otwórz edytor ponownie.",
+        "Could not load desks. Reopen the editor.",
+      );
+    if (!this.list.some(readyConfig))
+      return T(
+        "Dodaj biurko w integracji LINAK i włącz encje sterowania.",
+        "Add a desk in the LINAK integration and enable its controls.",
+      );
+    if (current)
+      return T(
+        "Podgląd nie wysyła poleceń do biurka.",
+        "Preview does not send commands to the desk.",
+      );
+    return T(
+      "Wybierz urządzenie, aby przypisać jego przyciski i czujniki.",
+      "Select a device to link its buttons and sensors.",
+    );
+  }
+  updateOptions(c, h, r, get, current) {
     get("options").hidden = !readyConfig(c);
     if (!readyConfig(c)) return;
     const setText = (el, v) => {
@@ -264,7 +269,10 @@ class DeskEditor extends HTMLElement {
     get("slider").disabled = c.presets.every((p) => p.hidden);
     get("wake").checked = c.wake_on_view ?? !c.device_id;
     get("wake").disabled = !(current?.refresh || c.refresh);
+    get("memory").hidden = !c.presets.length;
     for (const i of slots) {
+      get("show" + i).closest(".row").hidden = !c.presets[i];
+      if (!c.presets[i]) continue;
       const p = c.presets[i],
         n = h.states[p.height]?.state;
       get("show" + i).checked = !p.hidden;
@@ -302,7 +310,6 @@ class DeskEditor extends HTMLElement {
 }
 if (!customElements.get(editorType))
   customElements.define(editorType, DeskEditor);
-
 class RecmediaLinakDeskCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement(editorType);
@@ -331,7 +338,10 @@ class RecmediaLinakDeskCard extends HTMLElement {
   }
   _locked() {
     if (this.preview || this.editMode) return true;
-    for (let n = this; n; n = n.getRootNode()?.host) {
+    return this._insideEditor(this);
+  }
+  _insideEditor(element) {
+    for (let n = element; n; n = n.getRootNode()?.host) {
       if (
         n.closest?.(
           "hui-card-preview,hui-dialog-edit-card,hui-dialog-create-card,hui-card-picker,hui-card-editor",
@@ -365,7 +375,6 @@ class RecmediaLinakDeskCard extends HTMLElement {
       })
       .catch(() => {});
   }
-
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -497,16 +506,15 @@ class RecmediaLinakDeskCard extends HTMLElement {
       "message",
     ])
       this._el[id] = this.shadowRoot.getElementById(id);
-    const [a, b, d] =
-      palette[config.theme] instanceof Array
-        ? palette[config.theme]
-        : palette.ocean;
+    const [a, b, d] = Array.isArray(palette[config.theme])
+      ? palette[config.theme]
+      : palette.ocean;
     this.shadowRoot.querySelector("ha-card").style.background =
       "linear-gradient(160deg," + a + "," + b + " 56%," + d + ")";
     this._el.title.textContent = config.title?.trim() || "LINAK Desk";
     this._el.refresh.onclick = () => {
       if (this._el.refresh.disabled || !this._readId || this._locked()) return;
-      this._refresh();
+      return this._refresh();
     };
     this._buttons = config.presets.map((p, i) => {
       const b = document.createElement("button");
@@ -574,7 +582,6 @@ class RecmediaLinakDeskCard extends HTMLElement {
     if (!editing) this._draft = null;
     this._render();
   }
-
   connectedCallback() {
     if (this._observer) return;
     this._visibility = () => this._visit();
@@ -632,7 +639,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
         return;
       this._seen = true;
       const token = (this._visitToken = {});
-      this._prepare(token);
+      return this._prepare(token);
     }, 350);
   }
   async _prepare(token) {
@@ -764,11 +771,31 @@ class RecmediaLinakDeskCard extends HTMLElement {
     if (height !== null) this._lastHeight = height;
     const shown = height ?? this._lastHeight;
     e.status.classList.toggle("online", connected);
+    const locked = this._locked();
+    const state = {
+      e,
+      c,
+      connected,
+      operation,
+      moving,
+      bounds,
+      height,
+      fresh,
+      shown,
+      T,
+      locked,
+    };
+    this._renderHeader(state);
+    this._renderHeight(state);
+    this._renderArt(e, shown, bounds, T);
+    const editing = this._renderSlider(state);
+    this._renderPresets({ ...state, editing });
+  }
+  _renderHeader({ e, connected, moving, locked, T, operation }) {
     e.bt.setAttribute(
       "icon",
       connected ? "mdi:bluetooth-connect" : "mdi:bluetooth-off",
     );
-    const locked = this._locked();
     this.toggleAttribute("data-preview", locked);
     e.refresh.hidden = !this._readId;
     e.refresh.title = T("Odśwież wysokość", "Refresh height");
@@ -789,40 +816,38 @@ class RecmediaLinakDeskCard extends HTMLElement {
       T("Docelowa wysokość", "Target height"),
     );
     e.apply.textContent = T("Ustaw wysokość", "Move to target");
-    e.connection.textContent = pl(this._hass)
-      ? connected
-        ? moving
-          ? {
-              moving: "W ruchu",
-              preparing: "Przygotowanie",
-              stopping: "Zatrzymywanie",
-            }[operation]
-          : "Połączono"
-        : this._pending || this._preparing
-          ? "Łączenie…"
-          : this._asleep()
-            ? "Czuwanie"
-            : "Rozłączono"
-      : connected
-        ? moving
-          ? operation.charAt(0).toUpperCase() + operation.slice(1)
-          : "Connected"
-        : this._pending || this._preparing
-          ? "Connecting…"
-          : this._asleep()
-            ? "Standby"
-            : "Disconnected";
+    e.connection.textContent = this._connectionLabel(connected, operation);
+  }
+  _connectionLabel(connected, operation) {
+    if (!connected) {
+      if (this._pending || this._preparing)
+        return this._text("Łączenie…", "Connecting…");
+      return this._asleep()
+        ? this._text("Czuwanie", "Standby")
+        : this._text("Rozłączono", "Disconnected");
+    }
+    const labels = {
+      moving: this._text("W ruchu", "Moving"),
+      preparing: this._text("Przygotowanie", "Preparing"),
+      stopping: this._text("Zatrzymywanie", "Stopping"),
+    };
+    return labels[operation] ?? this._text("Połączono", "Connected");
+  }
+  _renderHeight({ e, connected, operation, fresh, shown, T }) {
     e.hero.dataset.offline = String(!connected);
     e.artlabel.dataset.stale = String(!fresh);
     e.height.textContent = shown === null ? "–" : String(shown);
     const unit = document.createElement("small");
     unit.textContent = "cm";
     e.height.append(unit);
+    const label = fresh
+      ? T("Wysokość", "Current height")
+      : T("Ostatni odczyt", "Last known height");
     e.height.setAttribute(
       "aria-label",
       shown === null
-        ? "Height unavailable"
-        : (fresh ? "Current height " : "Last known height ") + shown + " cm",
+        ? T("Brak odczytu", "Height unavailable")
+        : label + " " + shown + " cm",
     );
     e.heightlabel.hidden = shown === null || fresh;
     e.heightlabel.textContent =
@@ -834,7 +859,8 @@ class RecmediaLinakDeskCard extends HTMLElement {
       operation !== "unknown"
         ? operation.charAt(0).toUpperCase() + operation.slice(1)
         : "";
-    // Original upstream layer arrangement and height-dependent offsets, scaled to the card.
+  }
+  _renderArt(e, shown, bounds, T) {
     const fraction =
       shown !== null && bounds
         ? Math.max(
@@ -851,14 +877,10 @@ class RecmediaLinakDeskCard extends HTMLElement {
     e.artlabel.style.transform = e.top.style.transform;
     e.hero.setAttribute(
       "aria-label",
-      shown === null
-        ? "Desk illustration, actual height unavailable"
-        : "Desk illustration, " +
-            (fresh ? "current" : "last known") +
-            " height " +
-            shown +
-            " cm",
+      T("Biurko", "Desk") + ", " + e.height.getAttribute("aria-label"),
     );
+  }
+  _renderSlider({ e, c, locked, bounds, fresh, height, T }) {
     const targetEnabled =
       this._ready() &&
       !!bounds &&
@@ -888,7 +910,8 @@ class RecmediaLinakDeskCard extends HTMLElement {
       e.min.textContent = "—";
       e.max.textContent = "—";
     }
-    const selected = this._draft ?? (fresh || this._asleep() ? height : null);
+    const fallback = fresh || this._asleep() ? height : null;
+    const selected = this._draft ?? fallback;
     if (bounds)
       e.slider.value =
         selected === null
@@ -902,6 +925,19 @@ class RecmediaLinakDeskCard extends HTMLElement {
       !targetEnabled ||
       this._draft === null ||
       this._draft === height;
+    return editing;
+  }
+  _renderPresets({
+    e,
+    c,
+    locked,
+    editing,
+    fresh,
+    height,
+    T,
+    connected,
+    operation,
+  }) {
     c.presets.forEach((p, i) => {
       const v = this._num(this._state(p.height));
       if (v !== null) this._lastPresets[i] = v;
@@ -930,33 +966,35 @@ class RecmediaLinakDeskCard extends HTMLElement {
     });
     e.stop.disabled =
       locked || this._hass.connected === false || !this._available(c.stop);
-    e.message.textContent = locked
-      ? T("Podgląd · sterowanie wyłączone", "Preview · controls disabled")
-      : this._message ||
-        (pl(this._hass)
-          ? this._preparing
-            ? "Odświeżam wysokość…"
-            : this._pending && !connected
-              ? "Łączę z biurkiem…"
-              : this._asleep()
-                ? "Ostatni odczyt. Wybór pozycji wybudzi biurko."
-                : connected && operation === "failed"
-                  ? "Ostatnie polecenie nie powiodło się."
-                  : ""
-          : this._preparing
-            ? "Preparing Bluetooth. Select a position when ready."
-            : this._pending && !connected
-              ? "Connecting before movement…"
-              : this._asleep()
-                ? "Last known height. A request may take up to 20 s to connect."
-                : connected && operation === "failed"
-                  ? "Last operation failed."
-                  : "");
+    e.message.textContent = this._statusMessage(locked, connected, operation);
+  }
+  _statusMessage(locked, connected, operation) {
+    if (locked)
+      return this._text(
+        "Podgląd · sterowanie wyłączone",
+        "Preview · controls disabled",
+      );
+    if (this._message) return this._message;
+    if (this._preparing)
+      return this._text("Odświeżam wysokość…", "Refreshing height…");
+    if (this._pending && !connected)
+      return this._text("Łączę z biurkiem…", "Connecting before movement…");
+    if (this._asleep())
+      return this._text(
+        "Ostatni odczyt. Wybór pozycji wybudzi biurko.",
+        "Last known height. Selecting a position wakes the desk.",
+      );
+    if (connected && operation === "failed")
+      return this._text(
+        "Ostatnie polecenie nie powiodło się.",
+        "Last operation failed.",
+      );
+    return "";
   }
   _movePreset(i) {
     const p = this._config.presets[i];
     if (this._ready() && !this._buttons[i].disabled)
-      this._call("button", "press", p.button);
+      return this._call("button", "press", p.button);
   }
   _moveTarget() {
     const n = this._draft,
@@ -971,7 +1009,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       Math.abs((n - b.min) / b.step - Math.round((n - b.min) / b.step)) > 1e-6
     )
       return;
-    this._call("number", "set_value", this._config.target, { value: n });
+    return this._call("number", "set_value", this._config.target, { value: n });
   }
   async _call(domain, service, id, data = {}, stop = false) {
     if (

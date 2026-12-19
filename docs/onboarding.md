@@ -149,6 +149,8 @@ sequenceDiagram
 | CoreBluetooth | Let macOS manage protected-characteristic authentication | Do not call unsupported explicit pairing |
 | ESPHome/other supported backends | Use the backend pair operation | Unsupported pairing is reported, not bypassed |
 
+An ESPHome proxy needs its own pairing. Select the active proxy, put the panel in pairing mode for the first connection and verify a fresh height. After idle release, use **Refresh readings** without touching the panel. Check that the selected proxy opened the session. Receiving advertisements alone does not establish a bond.
+
 BlueZ associates an application agent with its caller's bus identity. Registering an agent on one bus and pairing through another can leave confirmation unavailable. The private agent handles only the selected device, rejects unrelated requests and does not request default-agent status. Closing its bus removes it on completion, failure or cancellation. It does not set `Trusted`, replace bonds or alter adapter scan mode.
 
 Connection establishment does not activate the DPG application client. Setup preparation and explicit control use the separate [activation contract](protocol.md#protected-setting-exchanges).

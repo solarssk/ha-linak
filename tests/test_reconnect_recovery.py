@@ -338,12 +338,14 @@ async def test_lost_link_reselects_after_stall_then_restores_full_budget(hass):
     cancelled = asyncio.Event()
 
     async def stalled(*_args, **_kwargs):
+        assert coordinator.desk.adapter == "local"
         try:
             await asyncio.Event().wait()
         finally:
             cancelled.set()
 
     async def slower_reconnect(*args, **kwargs):
+        assert coordinator.desk.adapter == "auto"
         await asyncio.sleep(0.08)
         return replacement.reconnect(*args, **kwargs)
 
@@ -353,16 +355,24 @@ async def test_lost_link_reselects_after_stall_then_restores_full_budget(hass):
     ):
         await start(hass, entry)
         coordinator = entry.runtime_data
+        path = SimpleNamespace(
+            scanner=SimpleNamespace(source="local"),
+            ble_device=SimpleNamespace(details={"props": {"Bonded": True}}),
+        )
         connect.side_effect = stalled
-        fake.is_connected = False
-        coordinator.desk._disconnected(fake)
-        await hass.async_block_till_done(wait_background_tasks=True)
-        assert cancelled.is_set()
-        assert 0 < coordinator.recovery_diagnostics["next_retry_seconds"] <= 1
-        assert hass.states.get(HEIGHT).attributes["stale"] is True
-        connect.side_effect = slower_reconnect
-        await tick(hass, 2)
-        await hass.async_block_till_done(wait_background_tasks=True)
+        with patch(
+            "homeassistant.components.bluetooth.async_scanner_devices_by_address",
+            return_value=[path],
+        ):
+            fake.is_connected = False
+            coordinator.desk._disconnected(fake)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert cancelled.is_set()
+            assert 0 < coordinator.recovery_diagnostics["next_retry_seconds"] <= 1
+            assert hass.states.get(HEIGHT).attributes["stale"] is True
+            connect.side_effect = slower_reconnect
+            await tick(hass, 2)
+            await hass.async_block_till_done(wait_background_tasks=True)
         assert connect.await_count == 3
         assert hass.states.get(CONNECTION).state == "on"
         assert hass.states.get(HEIGHT).attributes["stale"] is False

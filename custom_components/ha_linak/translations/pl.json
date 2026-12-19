@@ -11,7 +11,7 @@
           "bluetooth_adapter": "Adapter Bluetooth"
         },
         "data_description": {
-          "bluetooth_adapter": "Auto pozwala Home Assistant wybrać adapter. Wybór konkretnego adaptera lub proxy wyłącza przełączanie awaryjne. Panel może wymagać ponownego parowania."
+          "bluetooth_adapter": "Auto pozwala Home Assistant wybrać adapter. Wybór konkretnego adaptera lub proxy wyłącza przełączanie awaryjne. Przy pierwszym połączeniu przez nowe proxy włącz tryb parowania na panelu. Proxy nie przejmuje parowania z lokalnego adaptera."
         }
       },
       "connect": {
@@ -385,7 +385,7 @@
       },
       "adapter": {
         "title": "Adapter Bluetooth",
-        "description": "Auto pozwala Home Assistant wybrać adapter. Wybór konkretnego adaptera lub proxy wyłącza przełączanie awaryjne. Panel może wymagać ponownego parowania.",
+        "description": "Auto pozwala Home Assistant wybrać adapter. Wybór konkretnego adaptera lub proxy wyłącza przełączanie awaryjne. Przy pierwszym połączeniu przez nowe proxy włącz tryb parowania na panelu. Proxy nie przejmuje parowania z lokalnego adaptera.",
         "data": {
           "bluetooth_adapter": "Adapter Bluetooth"
         }

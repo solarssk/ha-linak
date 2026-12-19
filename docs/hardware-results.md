@@ -11,7 +11,7 @@ Read each conclusion within the recorded environment and its evidence class. Unk
 | Panel | DPG1C; standard device information reports LINAK A/S and model family DPG |
 | Research host | macOS CoreBluetooth for initial service/read inspection |
 | HA host | Earlier investigation: Raspberry Pi 4B, HAOS 18.4 and HA Core 2026.10.4. Later native-use/startup observations below: HA Core 2026.11.0 |
-| Confirmed control-test backend | Local BlueZ; this does not validate ESPHome or mixed-adapter behavior |
+| Confirmed control-test backend | Local BlueZ and one manually selected ESPHome proxy. Automatic mixed-adapter routing remains unverified. |
 | Firmware/OEM variant | Exact firmware and Full/Limited SKU not established |
 | Source material | Private logs/captures and public synthetic/configuration fixtures; no names, addresses or client identifiers published |
 
@@ -23,6 +23,16 @@ Read each conclusion within the recorded environment and its evidence class. Unk
 | Unverified | The experiment did not establish the claimed behavior |
 
 ## Local and proxy connection establishment
+
+### Pairing and idle wake through a fixed proxy
+
+A DPG1C with an existing local bond advertised to an ESPHome 2026.12.1 proxy with no stored bonds. The proxy repeatedly failed to open the link with status 133. After pairing through that proxy, three single refresh requests returned fresh heights after idle release. The desk reconnected following a proxy restart without another press of the Bluetooth button. This comparison does not establish a single cause for all status 133 errors.
+
+With the proxy selected manually, four single HA height requests after five minutes of inactivity and at least one minute disconnected completed in both directions. Wake times ranged from 3.57 to 7.14 seconds. One completed request retained a nonzero speed until a fresh read confirmed zero at the same position.
+
+A development build with the residual speed check restored the last height after HA restarted without opening a session. Two separate stored-position requests woke the desk and completed with zero reported speed. A subsequent Stop interrupted a short move before its target. These results use panel feedback. Independent physical accuracy, display sleep and overnight reliability remain unverified.
+
+### Local and mixed-path observations
 
 **Question:** why can the first post-restart connection fail through a nearby local adapter while a later proxy attempt succeeds?
 
@@ -239,7 +249,7 @@ This matrix is a test plan and evidence index, not twelve successful hardware te
 | H6 | Link loss during motion | Observe local controller behavior, bound failed operations and never resume the old goal after recovery | Simulated failure paths; scoped physical observation pending |
 | H7 | HA reload/restart during motion | Distinguish graceful unload's Stop attempt from abrupt process loss; no goal replay afterward | Simulated unload cleanup; physical lifecycle run pending |
 | H8 | Physical panel handback | Manual controls and double-tap favorites work after HA move/Stop without unplugging | Earlier freeze prompted release fix; later physical favorite use, BLE loss and automatic entity return owner-reported; repeatable handback and cause unverified |
-| H9 | Proxy-only and mixed adapters | Repeat onboarding, reads, travel and Stop with actual backend/path evidence for each environment | Local BlueZ control evidence only |
+| H9 | Proxy-only and mixed adapters | Repeat onboarding, reads, travel and Stop with actual backend/path evidence for each environment | Local BlueZ plus one fixed ESPHome proxy with pairing, idle wake, short travel and Stop. Mixed paths still pending. |
 | H10 | Calibration/settings persistence | Before/after reference and exact raw memories, no unintended movement, agreed restart/power-cycle readback | Activation/calibration and one reconnect observed; power-cycle result pending |
 | H11 | Idle session and display | Count settings queries/control writes, reconnects and freshness gaps; visually compare OLED with/without periodic reads | Short isolated capture had no outgoing writes; later 300-second native observation had five successful refreshes and no recorded native link loss/reconnect/timeout; long soak and periodic-poll/OLED comparison pending |
 | H12 | Competing local client/integration | Actionable conflict, no silent takeover and no unexpected movement | Configured-entry conflict guard covered by synthetic HA tests; physical competing-client acceptance pending |

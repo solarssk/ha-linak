@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.0-rc.8
+
+- Explain separate ESPHome proxy pairing during setup and adapter changes.
+- Recheck a nonzero speed reading after successful target or memory travel.
+- In Auto mode, alternate between a bonded adapter and Home Assistant selection during background recovery.
+
 ## 0.2.0-rc.7
 
 - Prefer a bonded Bluetooth adapter for the first idle wake attempt in Auto mode.

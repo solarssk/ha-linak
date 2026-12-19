@@ -767,9 +767,13 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                 f"reason={_failure_reason(err)})"
             ) from err
 
-    def _wake_adapter(self) -> str:
-        """Prefer the bonded host on first wake, then let HA reassess routes."""
-        if self.adapter != AUTO or not self._first_wake_connect:
+    def _connection_adapter(self) -> str:
+        """Alternate bonded and HA routes during recovery."""
+        prefer_bond = self._first_wake_connect or (
+            self._recovery_task is asyncio.current_task()
+            and self._recovery_failures % 2 == 0
+        )
+        if self.adapter != AUTO or not prefer_bond:
             return self.adapter
         for path in bluetooth.async_scanner_devices_by_address(self.hass, self.address):
             details = path.ble_device.details
@@ -800,7 +804,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             self.desk = DeskClient(device, self._changed, self._device)
         else:
             self.desk.device = device
-        self.desk.adapter = self._wake_adapter()
+        self.desk.adapter = self._connection_adapter()
         self.desk.allow_adapter_fallback = self.adapter == AUTO
         self.desk.wake_connect_timeout = 9 if self._first_wake_connect else None
         return self.desk
@@ -967,6 +971,9 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
                     await desk.move_to_memory(int(value), settings)
                 else:
                     await desk.move_to_cm(value, settings)
+                # The last in-tolerance sample can precede the final Stop.
+                # Preserve newer notifications and never repeat the move.
+                await desk.confirm_idle()
         except MotionStopped:
             # Intentional interruption is a normal control outcome. Failed Stop
             # cleanup raises an ordinary MotionError and remains visible.

@@ -63,6 +63,8 @@ A target inside arrival tolerance sends final Stop without wake or target packet
 
 Every exit attempts both control Stop and reference-input release. A failed motion session is discarded rather than reused for another queued target. A successful explicit Stop during the target loop retains the ready link; the next action is a new request, never a replay. The [diagnostic reason table](diagnostics.md#interpret-a-movement-failure) distinguishes these failures without exposing raw backend messages.
 
+After successful target or memory travel, the coordinator checks the last speed sample. If it still indicates motion, it requests one position reading after Stop. A newer notification takes precedence. The check never resends movement or changes the completed command into a new request.
+
 ## Competing requests
 
 One operation owns the client from preparation through final cleanup. New slider or stored-position requests are rejected immediately while that reservation or a settings exchange is active. The busy response asks the user to wait or press Stop; it does not schedule a later move or send another packet. Choosing a new target requires a fresh request after the current operation settles.

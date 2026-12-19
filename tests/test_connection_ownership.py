@@ -1309,3 +1309,53 @@ async def test_completed_move_rechecks_only_residual_speed(hass, residual):
         assert coordinator.desk.state.position == PositionSample(fake.position, 0)
         assert coordinator.desk.last_control_result == "completed"
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("route", ["esphome", "local", "missing"])
+async def test_fixed_proxy_uses_direct_wake_before_one_retry(hass, route):
+    """Retry a stalled proxy open without scanning unrelated adapters."""
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        c.adapter = "fixed"
+
+        class ProxyScanner:
+            __module__ = "bleak_esphome.backend.scanner"
+            source = "other" if route == "missing" else "fixed"
+
+        scanner = (
+            SimpleNamespace(source="fixed") if route == "local" else ProxyScanner()
+        )
+        budgets = []
+        original = c.desk.refresh
+
+        async def stalled(**kwargs):
+            budgets.append(c.desk.wake_connect_timeout)
+            assert c.desk.adapter == "fixed"
+            if len(budgets) == 1:
+                c.desk._set_stage("connection")
+                raise TimeoutError
+            return await original(**kwargs)
+
+        with (
+            patch(
+                "homeassistant.components.bluetooth.async_scanner_devices_by_address",
+                return_value=[SimpleNamespace(scanner=scanner)],
+            ),
+            patch(
+                "homeassistant.components.bluetooth.async_request_active_scan"
+            ) as scan,
+            patch.object(c.desk, "refresh", stalled),
+        ):
+            await c.async_read_now()
+            assert budgets == [6.5 if route == "esphome" else 9, None]
+            assert scan.await_count == int(route != "esphome")
+            assert "last_wake_retry_after_seconds" in c.last_wake
+            await tick(hass, 301)
+            await c.async_read_now()
+            assert "last_wake_retry_after_seconds" not in c.last_wake
+            assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)

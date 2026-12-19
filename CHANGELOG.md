@@ -7,6 +7,7 @@
 - Fit controls to the dashboard column, pair each memory switch with its name and keep status updates in the header.
 - Use native Home Assistant form controls, keep previews quiet and show Stop only during movement requests.
 - Bundle the LINAK Desk dashboard card and its English and Polish visual editor.
+- Start a known, manually selected ESPHome proxy directly and retry a stalled connection sooner within the existing wake deadline.
 
 ## 0.2.0-rc.8
 

@@ -4,7 +4,7 @@ LINAK is a native Home Assistant integration for HA 2026.11.0 or newer, installe
 
 ## Dashboard card
 
-When the frontend is loaded, domain setup serves a single JavaScript file and registers its content-versioned URL with Home Assistant. Desk reloads do not add resources or edit dashboards. The editor uses Home Assistant’s ha-form selectors and groups entities by device and translation key. Existing cards keep their explicit entity mappings. New cards leave wake on view off by default. Below 380 CSS pixels the card places the height above the controls and hides the illustration. Connection updates and errors share a fixed-height header.
+When the frontend is loaded, domain setup serves a single JavaScript file and registers its content-versioned URL with Home Assistant. Desk reloads do not add resources or edit dashboards. The editor uses Home Assistant’s ha-form selectors and groups entities by device and translation key. Existing cards keep their explicit entity mappings. New cards leave wake on view off by default. Below 380 CSS pixels the card places the height above the controls and hides the illustration. Connection updates and errors share a fixed-height header. A single CSS animation acknowledges a position request without delaying the service call. Reduced motion keeps the highlight only.
 
 ## Component boundaries
 

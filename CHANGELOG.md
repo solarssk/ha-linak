@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Give the selected position a brief press effect that respects reduced motion.
 - Fit controls to the dashboard column, pair each memory switch with its name and keep status updates in the header.
 - Use native Home Assistant form controls, keep previews quiet and show Stop only during movement requests.
 - Bundle the LINAK Desk dashboard card and its English and Polish visual editor.

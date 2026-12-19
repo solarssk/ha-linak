@@ -138,7 +138,12 @@ test("preview blocks actions and live Stop can interrupt a preset", async () => 
   assert.deepEqual(h.calls, []);
   press();
   assert.equal(stop.hidden, false);
+  assert.deepEqual(
+    [...root.querySelectorAll(".preset.selected")],
+    [root.querySelector(".preset")],
+  );
   stop.click();
+  assert.equal(root.querySelector(".preset.selected"), null);
   assert.deepEqual(
     h.calls.map((args) => args[2].entity_id),
     [config.presets[0].button, config.stop],
@@ -268,6 +273,8 @@ test("refresh, standby and errors use the existing header", () => {
   const card = new Card();
   card.setConfig(config);
   card.hass = h;
+  const surface = card.shadowRoot.querySelector("ha-card");
+  assert.ok(surface.lastElementChild.classList.contains("actions"));
   const header = card.shadowRoot.querySelector(".header");
   const message = header.querySelector("#message");
   const status = header.querySelector("#connection");

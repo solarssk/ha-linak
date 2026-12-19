@@ -479,6 +479,15 @@ class RecmediaLinakDeskCard extends HTMLElement {
       .header:has(.message:not(:empty)) #connection{display:none}
       .controls > [hidden]{display:none}
       .preset .label{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      @media (prefers-reduced-motion:no-preference){
+        @keyframes preset-press{
+          0%{transform:scale(1)}
+          35%{transform:scale(.965)}
+          100%{transform:scale(1)}
+        }
+        .preset.selected{animation:preset-press 180ms ease-out}
+      }
+      .preset.selected:disabled{background:#d7edff;color:#17384f;opacity:1}
       @media(prefers-reduced-motion:reduce){*{transition:none!important}}
       .preset .label{font-weight:500}:host([data-preview]) .preset:not(.active){background:#edf7ff;color:#17384f;opacity:1}.preset .number{font-size:14px}.header>span:first-child{min-width:0;overflow-wrap:anywhere}
       .preset[hidden],.actions [hidden],#refresh[hidden]{display:none!important}
@@ -1018,6 +1027,10 @@ class RecmediaLinakDeskCard extends HTMLElement {
           v !== null &&
           this._available(p.button)
         );
+      b.classList.toggle(
+        "selected",
+        !locked && this._pending && this._requestedButton === p.button,
+      );
       b.classList.toggle("active", fresh && v !== null && height === v);
       b.querySelector("ha-icon").setAttribute(
         "icon",
@@ -1083,6 +1096,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       (stop ? this._el.stop.disabled : !this._ready())
     )
       return;
+    this._requestedButton = stop ? null : id;
     if (stop) this._visitToken = null;
     if (!stop) {
       this._requestingMove = true;
@@ -1095,6 +1109,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
     try {
       await this._hass.callService(domain, service, { entity_id: id, ...data });
     } catch (e) {
+      this._requestedButton = null;
       this._message =
         this._text("Nie udało się wykonać polecenia: ", "Command failed: ") +
         (e?.message || "Home Assistant error");

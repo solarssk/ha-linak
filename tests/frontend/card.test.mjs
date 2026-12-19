@@ -300,3 +300,35 @@ test("refresh, standby and errors use the existing header", () => {
   assert.equal(message.textContent, "");
   assert.equal(message.tabIndex, -1);
 });
+
+test("a newly opened card reflects an ongoing wake without sending a second request", () => {
+  const h = fixture("one");
+  h.language = "en";
+  const config = Card.getStubConfig(h);
+  const link = h.states[config.connection];
+  link.state = "off";
+  link.attributes.waking = true;
+  h.states[config.refresh].state = "unavailable";
+  Object.assign(h.states[config.height].attributes, {
+    stale: true,
+    last_measured_at: "2026-01-01",
+  });
+  const card = new Card();
+  card.setConfig(config);
+  card.hass = h;
+  const root = card.shadowRoot;
+  const status = root.querySelector("#connection");
+  assert.equal(status.textContent, "Connecting…");
+  assert.equal(root.querySelector("#heightlabel").textContent, "Last known");
+  assert.ok(root.querySelector(".preset").disabled);
+  link.state = "on";
+  card.hass = h;
+  assert.ok(root.querySelector(".preset").disabled);
+  link.attributes.waking = false;
+  h.states[config.height].attributes.stale = false;
+  card.hass = h;
+  assert.equal(status.textContent, "Connected");
+  assert.ok(root.querySelector("#heightlabel").hidden);
+  assert.equal(root.querySelector(".preset").disabled, false);
+  assert.deepEqual(h.calls, []);
+});

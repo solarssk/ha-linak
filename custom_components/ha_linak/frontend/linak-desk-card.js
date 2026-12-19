@@ -450,7 +450,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
       .hero{position:relative;min-width:0;align-self:stretch;margin-left:-14px;overflow:hidden;--art-size:min(300px,75cqw);height:var(--art-size);min-height:220px}
       .hero img{position:absolute;bottom:0;left:0;width:var(--art-size);height:auto;max-width:none;display:block;transition:transform .2s linear;pointer-events:none}
       .hero .art-label{position:absolute;left:calc(var(--art-size) * .08333);top:calc(100% - var(--art-size) * .8333);transition:transform .2s linear;color:#eaf5ff;white-space:nowrap;line-height:1.05;font-variant-numeric:tabular-nums}
-      .art-label #height{font-size:clamp(23px,7cqw,31px);font-weight:700;letter-spacing:-.03em;display:flex;align-items:baseline;gap:5px}.art-label #height small{font-size:.64em;font-weight:500;opacity:.65;letter-spacing:0}.art-label #heightlabel{font-size:10px;font-weight:400;color:#b9d1e2;margin-top:3px}.art-label #heightlabel[hidden]{display:none}.art-label[data-stale=true] #height{opacity:.82}
+      .art-label #height{font-size:clamp(23px,7cqw,31px);font-weight:700;letter-spacing:-.03em;display:flex;align-items:baseline;gap:5px}.art-label #height small{font-size:.64em;font-weight:500;opacity:.65;letter-spacing:0}.art-label #heightlabel{font-size:14px;font-weight:600;color:#f1f8ff;margin-top:4px}.art-label #heightlabel[hidden]{display:none}.hero .art-label[data-stale=true]{top:calc(100% - var(--art-size) * .87);left:calc(var(--art-size) * .055)}
       .desk-top{transition:transform .35s ease}.leg{transition:y .35s ease,height .35s ease}
       .value{justify-content:center;flex-direction:column;gap:4px;text-align:center;min-width:0}.height{font-size:34px;font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}.height small{font-size:14px;color:var(--secondary-text-color);font-weight:400}
       .controls{display:grid;min-width:0}
@@ -508,7 +508,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
         .hero img{display:none}
         .hero .art-label{position:static;transform:none!important;display:flex;align-items:center;gap:8px;height:100%}
         .art-label #height{font-size:26px}
-        .art-label #heightlabel{font-size:12px}
+        .art-label #heightlabel{font-size:14px;margin:0}
         .presets{padding:0;gap:6px}
         .preset{min-height:44px;padding:6px 12px;border-radius:14px}
         .action{font-size:13px}
@@ -527,7 +527,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
         #refresh{grid-column:2;grid-row:1/3}
         .message{grid-column:1;grid-row:1/3;max-height:56px}
         .preset{padding-inline:8px}
-        .art-label #heightlabel{font-size:11px}
+        .art-label #heightlabel{font-size:13px;white-space:normal}
       }
       </style>
       <ha-card>
@@ -783,11 +783,18 @@ class RecmediaLinakDeskCard extends HTMLElement {
   _busy() {
     return ["preparing", "moving", "stopping"].includes(this._operation());
   }
+  _waking() {
+    return (
+      this._hass?.connected !== false &&
+      this._state(this._config.connection)?.attributes?.waking === true
+    );
+  }
   _asleep() {
     const c = this._config,
       h = this._state(c.height);
     return (
       this._hass?.connected !== false &&
+      !this._waking() &&
       this._state(c.connection)?.state === "off" &&
       this._available(c.target) &&
       centimeters(h) !== null &&
@@ -798,6 +805,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
   }
   _ready() {
     return (
+      !this._waking() &&
       !this._preparing &&
       !this._pending &&
       ["idle", "completed", "interrupted", "failed"].includes(
@@ -887,6 +895,7 @@ class RecmediaLinakDeskCard extends HTMLElement {
     e.connection.textContent = this._connectionLabel(connected, operation);
   }
   _connectionLabel(connected, operation) {
+    if (this._waking()) return this._text("Łączenie…", "Connecting…");
     if (!connected) {
       if (this._pending || this._preparing)
         return this._text("Łączenie…", "Connecting…");

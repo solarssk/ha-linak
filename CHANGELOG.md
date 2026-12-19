@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show a wake in progress across dashboard views and increase the contrast and size of the last known height label.
 - Give the selected position a brief press effect that respects reduced motion.
 - Fit controls to the dashboard column, pair each memory switch with its name and keep status updates in the header.
 - Use native Home Assistant form controls, keep previews quiet and show Stop only during movement requests.

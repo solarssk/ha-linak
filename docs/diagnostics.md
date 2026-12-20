@@ -94,6 +94,8 @@ before submitting. Do not submit the report.
 
 ### Collect a narrow debug log
 
+For `no_progress`, keep the timestamps from activation through the final Stop. Compare each completed target write with the following raw position and speed. A completed write only tells you the Bluetooth call returned. A stall records the time since the best position toward the target. Stop and disconnect can delay the final HA error. Remove location and device names before sharing. Raw readings can reveal desk usage.
+
 On the LINAK integration card, use **Enable debug logging**, observe one safe occurrence, then **Disable debug logging** to finish and download the log. If the menu is unavailable, the HA `logger.set_level` action can enable the integration logger without restarting HA:
 
 ```yaml
@@ -135,14 +137,14 @@ Failure handling depends on the read:
 | Failure | Result |
 | --- | --- |
 | Malformed memory/reminder reply | Only that group becomes unavailable; valid height and other groups remain available |
-| Optional-query timeout | Discard the connection; attempt fresh required reads without that group; wait five minutes before retrying it, even across reconnects |
+| Optional-query timeout | Discard the connection; attempt fresh required reads without that group; wait at least five minutes before retrying it, even across reconnects |
 | Required read/barrier timeout, authentication failure, link loss or failed recovery | Fail the attempt |
 
 Each optional group can cause one recovery per refresh within the original deadline. A complete validated read restores availability; cached settings never authorize memory movement.
 
 After an unexpected local BlueZ drop, allow one second for connectable advertising to resume before opening a new link. Five seconds after a recognized DPG session becomes ready, the integration asks the local BlueZ backend for a 60 ms connection interval, zero peripheral latency and a four-second supervision timeout. This can prevent brief radio gaps from ending a session, but may delay detection of a persistent loss. This optional request skips busy controls and proxies. It does not change application Stop deadlines or write a panel setting.
 
-Healthy connected sessions use notifications without periodic GATT reads. Setup, reconnect, explicit refresh and controls that require fresh data initiate reads. An optional timeout keeps its five-minute cooldown across requests and reconnects, but the cooldown does not schedule a settings read. After an unexpected link loss, the first connection phase has a 20-second limit. A failed recovery retries once after one second. Startup and subsequent failures have a separate 30/60/120/300-second retry backoff. Calibration verifies only required reads and invalidates optional groups after a reference/capability change. These policies do not establish firmware load or OLED sleep behavior.
+Healthy connected sessions use notifications without periodic GATT reads. Setup, reconnect, explicit refresh and controls that require fresh data initiate reads. Repeated memory timeouts delay the next eligible read by 5, 10, 20 and then 30 minutes until a complete read succeeds. Reminders keep a separate five-minute delay. Reconnecting preserves these delays. Expiry alone does not trigger a read. After an unexpected link loss, the first connection phase has a 20-second limit. A failed recovery retries once after one second. Startup and subsequent failures have a separate 30/60/120/300-second retry backoff. Calibration verifies only required reads and invalidates optional groups after a reference/capability change. These policies do not establish firmware load or OLED sleep behavior.
 
 If height works but memory entities are unavailable, check `settings.memories.error` and the timed-out command in debug logs. Unused slots need not be populated for setup. Issue [#54](https://github.com/solarssk/ha-linak/issues/54) reports successive `MEMORY_3` and `MEMORY_4` timeouts resolved by filling those slots, but the empty-slot wire response and exact panel/firmware remain unconfirmed. Do not reset the panel as an incidental diagnostic step.
 

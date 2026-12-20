@@ -81,7 +81,7 @@ Live height requires a validated connection and reference. Optional memories and
 
 Config-entry setup defers radio work until HA reaches running, using HA's started-event retry. An already registered desk loads its platforms disconnected and starts one owned refresh in the background. Later attempts can follow a Bluetooth advertisement or an explicit refresh. An unregistered desk or a wizard handoff still validates its first read during setup, with the 60-second budget plus bounded cleanup.
 
-During an established session, valid height notifications update position without issuing GATT reads. An invalid height notification marks the last reading stale and requests one read-only refresh on the existing session. Setup, reconnect and explicit Home Assistant entity refreshes also read the capabilities, reference, position, memories and reminders. Timed-out optional groups keep their five-minute cooldown across requests and reconnects. Movement still reads its conversion reference and selected memory under exclusive ownership.
+During an established session, valid height notifications update position without issuing GATT reads. An invalid height notification marks the last reading stale and requests one read-only refresh on the existing session. Setup, reconnect and explicit Home Assistant entity refreshes also read the capabilities, reference, position, memories and reminders. Timed-out optional groups keep their retry deadlines across requests and reconnects. Movement still reads its conversion reference and selected memory under exclusive ownership.
 
 | Freshness term | Meaning in this integration | HA behavior |
 | --- | --- | --- |
@@ -91,7 +91,7 @@ During an established session, valid height notifications update position withou
 | Invalid group | A matching reply failed decoding, an optional query timed out or calibration invalidated cached settings | That group's entities are unavailable; another group's valid read can remain available |
 | Lost or ambiguous session | Disconnect, timeout, invalid reference or other transport failure | Read-only desk sensors preserve their last values with `stale: true`; controls require a valid session |
 
-The five-minute cooldown limits retries of an optional group after a timeout. It does not schedule an automatic refresh. An explicit refresh yields while control owns the client. The number entity holds its last settled height during travel while the measurement sensor stays live. All timeouts invalidate the transport generation. An optional-query timeout can recover within the same 60-second refresh deadline by reconnecting with that group excluded, with at most two extra connections. Required-data, barrier, authentication, link and recovery failures still fail the refresh.
+A memory timeout blocks another optional memory read for 5, 10, 20 and then 30 minutes on successive failures. A complete valid memory read resets the delay. Reminder timeouts keep a separate five-minute delay. Expiry does not schedule a refresh. An explicit refresh yields while control owns the client. The number entity holds its last settled height during travel while the measurement sensor stays live. All timeouts invalidate the transport generation. An optional-query timeout can recover within the same 60-second refresh deadline by reconnecting with that group excluded, with at most two extra connections. Required-data, barrier, authentication, link and recovery failures still fail the refresh.
 
 ## Operation ownership
 

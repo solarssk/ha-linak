@@ -89,6 +89,7 @@ BLUEZ_RECONNECT_GRACE = 1
 IO_TIMEOUT = 10
 QUERY_TIMEOUT = 8
 SETTINGS_RETRY_INTERVAL = 300
+MAX_MEMORY_RETRY_INTERVAL = 1800
 PAIR_TIMEOUT = 30
 DEVICE_NAME_UUID = "00002a00-0000-1000-8000-00805f9b34fb"
 BLUETOOTH_BACKENDS = tuple(
@@ -188,6 +189,7 @@ class SettingsHealth:
     last_success: float | None = None
     error: str | None = None
     retry_after: float = 0
+    retry_interval: int = SETTINGS_RETRY_INTERVAL
 
 
 async def _close_dropped_client(client: BleakClient) -> None:
@@ -773,10 +775,14 @@ class DeskClient:
                 await self._disconnect_link()
                 health = self.settings_health[error.group]
                 health.error = "timeout"
-                health.retry_after = monotonic() + SETTINGS_RETRY_INTERVAL
+                delay = health.retry_interval
+                health.retry_after = monotonic() + delay
+                if error.group == "memories":
+                    health.retry_interval = min(delay * 2, MAX_MEMORY_RETRY_INTERVAL)
                 _LOGGER.warning(
-                    "LINAK %s read timed out; reconnecting with group unavailable",
+                    "LINAK %s read timed out; reconnecting with group unavailable, retry in %ds at earliest",
                     error.group,
+                    delay,
                 )
 
     async def _connect(self) -> None:
@@ -1081,6 +1087,7 @@ class DeskClient:
         if valid:
             health.last_success = monotonic()
             health.retry_after = 0
+            health.retry_interval = SETTINGS_RETRY_INTERVAL
         elif health.error is None:
             _LOGGER.warning("LINAK %s response invalid; group unavailable", group)
         health.valid = valid

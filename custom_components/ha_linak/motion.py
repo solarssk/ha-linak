@@ -181,6 +181,9 @@ class MotionController:
     async def _control(self, payload: bytes) -> None:
         async with asyncio.timeout(IO_TIMEOUT):
             await self.transport.write_control(payload)
+        _LOGGER.debug(
+            "Motion control write completed: %s", "stop" if payload == STOP else "wake"
+        )
 
     @staticmethod
     def _announce(observer: Callable[[], None] | None) -> None:
@@ -198,7 +201,11 @@ class MotionController:
                 "Desk disconnected; movement will not resume", MotionFailure.LINK_LOST
             )
         async with asyncio.timeout(READ_TIMEOUT):
-            position = (await self.transport.read_position()).position_raw
+            sample = await self.transport.read_position()
+        position = sample.position_raw
+        _LOGGER.debug(
+            "Motion feedback: position_raw=%d speed_raw=%d", position, sample.speed_raw
+        )
         if not self.limits.minimum_raw <= position <= self.limits.maximum_raw:
             raise MotionError(
                 "Position is outside the measured travel limits",
@@ -271,6 +278,7 @@ class MotionController:
                         )
                     async with asyncio.timeout(IO_TIMEOUT):
                         await self.transport.write_target(payload)
+                    _LOGGER.debug("Motion target write completed")
                     # Target writes require a timed keepalive, rather than an
                     # event emitted by the desk. Schedule that deadline explicitly.
                     tick = asyncio.Event()
@@ -293,6 +301,11 @@ class MotionController:
                         progress_at = loop.time()
                         best_position = position
                     elif loop.time() - progress_at >= STALL_TIMEOUT:
+                        _LOGGER.debug(
+                            "Motion stalled: direction=%s elapsed=%.3fs",
+                            "up" if direction > 0 else "down",
+                            loop.time() - progress_at,
+                        )
                         raise MotionError(
                             "Desk stopped making progress", MotionFailure.STALLED
                         )

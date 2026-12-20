@@ -404,3 +404,36 @@ async def test_unchanged_calibration_keeps_already_valid_memories():
     assert not writes(fake)
     assert all(health.valid for health in desk.settings_health.values())
     await desk.disconnect()
+
+
+async def test_repeated_slot_three_timeouts_back_off_until_a_complete_read():
+    desk = new_desk()
+    sessions = [ReplayBleak() for _ in range(7)]
+    health = desk.settings_health["memories"]
+    with (
+        connections(*sessions),
+        patch("custom_components.ha_linak.client.QUERY_TIMEOUT", 0.02),
+        patch("custom_components.ha_linak.client.monotonic") as clock,
+    ):
+        clock.return_value = 1000
+        for index, delay in enumerate((300, 600, 1200, 1800, 1800, 300)):
+            session = sessions[index]
+            if index == 5:
+                session.script()
+                await desk.refresh(allow_partial_settings=True)
+                assert health.valid
+                assert health.retry_after == 0
+            session.script(failures={Position.SLOT3: "silent"})
+            state = await desk.refresh(allow_partial_settings=True)
+            assert session.disconnected.is_set()
+            assert state.height_cm == 82.38
+            assert not health.valid
+            assert health.retry_after == clock.return_value + delay
+            clock.return_value = health.retry_after - 1
+            recovered = sessions[index + 1]
+            recovered.script()
+            await desk.refresh(allow_partial_settings=True)
+            assert not set(range(0x89, 0x8D)).intersection(sent_commands(recovered))
+            assert desk.settings_health["reminders"].valid
+            clock.return_value += 1
+    await desk.disconnect()

@@ -2,8 +2,17 @@
 
 ## Unreleased
 
-- Retry a stalled initial Bluetooth read before movement within the existing wake deadline.
+## 0.2.0-rc.10
+
+A single height or preset request can recover from a stalled Bluetooth read before the desk moves. The integration never retries a movement command.
+
+### 🔧 Improvements
+
 - Use fresh height notifications during travel to avoid redundant Bluetooth reads.
+
+### 🐛 Fixes
+
+- Check the client identity during wake and retry a stalled initial read once within the existing 20-second deadline.
 - Show a sleep icon for Disconnect when idle.
 
 ## 0.2.0-rc.9

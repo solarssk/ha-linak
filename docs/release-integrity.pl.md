@@ -13,11 +13,11 @@ shasum -a 256 -c ha_linak.zip.sha256
 gh attestation verify ha_linak.zip \
   --repo solarssk/ha-linak \
   --signer-workflow solarssk/ha-linak/.github/workflows/release-artifact.yml \
-  --source-ref refs/tags/v0.2.1 \
+  --source-ref refs/tags/v0.2.2 \
   --bundle ha_linak.intoto.jsonl
 ```
 
-Zastąp `v0.2.1` tagiem pobranego wydania. Użyj GitHub CLI w wersji 2.49.0 lub nowszej. Zainstaluj archiwum dopiero po powodzeniu obu poleceń. Paczka zawiera `custom_components/ha_linak/`; suma wykrywa przypadkowe zmiany, a atestacja wiąże skrót archiwum z uruchomieniem tagowanego workflow w tym repozytorium.
+Zastąp `v0.2.2` tagiem pobranego wydania. Użyj GitHub CLI w wersji 2.49.0 lub nowszej. Zainstaluj archiwum dopiero po powodzeniu obu poleceń. Paczka zawiera `custom_components/ha_linak/`; suma wykrywa przypadkowe zmiany, a atestacja wiąże skrót archiwum z uruchomieniem tagowanego workflow w tym repozytorium.
 
 Dla wersji kandydującej do wydania zachowaj pełny przyrostek tagu. Na przykład wersji `0.2.0-rc.10` w manifeście odpowiada `refs/tags/v0.2.0-rc.10`. Kompilacja z gałęzi PR nie potwierdza pochodzenia paczki z tego tagu.
 
@@ -35,7 +35,7 @@ Zbuduj lokalnie tę samą paczkę instalacyjną poleceniem:
 python scripts/build_release_artifact.py --output-dir dist
 ```
 
-Przy budowaniu z tagu podaj również tag, na przykład `--tag v0.2.1`. Archiwum zawiera tylko katalog integracji, nie zawiera kodu bajtowego Pythona ani katalogów cache i używa czasu commitu zamiast bieżącego czasu. Ponowne zbudowanie tego samego commitu tymi samymi wersjami Pythona i zlib daje identyczne bajty ZIP.
+Przy budowaniu z tagu podaj również tag, na przykład `--tag v0.2.2`. Archiwum zawiera tylko katalog integracji, nie zawiera kodu bajtowego Pythona ani katalogów cache i używa czasu commitu zamiast bieżącego czasu. Ponowne zbudowanie tego samego commitu tymi samymi wersjami Pythona i zlib daje identyczne bajty ZIP.
 
 ## Fuzzing dekoderów protokołu
 

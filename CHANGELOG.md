@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.2.2
+
+### ⚠️ Before you update
+
+- Restart Home Assistant after updating. Keep your existing desk entry and Bluetooth pairing.
+
 ### 🔧 Improvements
 
 - Space out saved-position reads after repeated timeouts to reduce Bluetooth interruptions. The wait starts at five minutes and grows to 30 minutes until a complete read succeeds.
@@ -10,6 +16,10 @@
 ### 🐛 Fixes
 
 - Retry an ESPHome pairing timeout once during idle wake, within the original 20-second deadline. An authentication rejection or unconfirmed disconnect ends the request.
+
+### 📌 Known limitations
+
+- Supervise desk movement. The reported [DPG1C02 movement failure](https://github.com/solarssk/ha-linak/issues/101) remains under investigation. A completed Bluetooth write does not confirm physical movement.
 
 ## 0.2.1
 

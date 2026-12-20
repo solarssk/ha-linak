@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Close a dropped Bluetooth client once, even when the adapter reports the loss twice or Home Assistant reconnects during cleanup.
+
 ## 0.2.0
 
 Add the LINAK Desk card from the dashboard picker, choose a Bluetooth adapter and decide when the desk should disconnect. This release packages the same integration code as 0.2.0-rc.10.

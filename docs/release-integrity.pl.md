@@ -19,7 +19,7 @@ gh attestation verify ha_linak.zip \
 
 Zastąp `v0.1.0` tagiem pobranego wydania. Użyj GitHub CLI w wersji 2.49.0 lub nowszej. Zainstaluj archiwum dopiero po powodzeniu obu poleceń. Paczka zawiera `custom_components/ha_linak/`; suma wykrywa przypadkowe zmiany, a atestacja wiąże skrót archiwum z uruchomieniem tagowanego workflow w tym repozytorium.
 
-Dla wersji kandydującej do wydania zachowaj pełny przyrostek tagu. Na przykład wersji `0.2.0-rc.1` w manifeście odpowiada `refs/tags/v0.2.0-rc.1`. Kompilacja z gałęzi PR nie potwierdza pochodzenia paczki z tego tagu.
+Dla wersji kandydującej do wydania zachowaj pełny przyrostek tagu. Na przykład wersji `0.2.0-rc.9` w manifeście odpowiada `refs/tags/v0.2.0-rc.9`. Kompilacja z gałęzi PR nie potwierdza pochodzenia paczki z tego tagu.
 
 ## Budowanie i dołączanie artefaktów do wydania
 

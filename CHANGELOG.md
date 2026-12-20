@@ -2,9 +2,20 @@
 
 ## Unreleased
 
-### Fixed
+## 0.2.1
+
+### ⚠️ Before you update
+
+- Restart Home Assistant after updating. Keep your existing desk entry and Bluetooth pairing.
+
+### 🐛 Fixes
 
 - Close a dropped Bluetooth client once, even when the adapter reports the loss twice or Home Assistant reconnects during cleanup.
+- Respect a manual disconnect while Home Assistant waits for the previous Bluetooth session to close.
+
+### 📌 Known limitations
+
+- Supervise desk movement. The cleanup fix was tested with simulated Bluetooth clients. See the [hardware results](docs/hardware-results.md) for the limits of physical testing.
 
 ## 0.2.0
 

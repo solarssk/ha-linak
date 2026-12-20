@@ -25,7 +25,7 @@ Steruj biurkiem z regulacją wysokości i panelem LINAK **DPG1C** z Home Assista
 
 \* DPG1C sprawdzono na jednym panelu, w [opisanym zakresie testów](docs/hardware-results.md). Nie oznacza to pełnej weryfikacji każdej funkcji i wersji urządzenia.
 
-**W wersji 0.2.0 nadzoruj ruch biurka z panelem DPG1C.** W dwóch krótkich próbach po pięciu minutach bezczynności biurko osiągnęło zapisaną pozycję po jednym kliknięciu. Testy wykonano na jednym sparowanym proxy ESPHome. Do sprawdzenia pozostają przejazdy w pełnym zakresie, dokładność zatrzymania i działanie po całej nocy.
+**Nadzoruj ruch biurka z panelem DPG1C.** W dwóch krótkich próbach po pięciu minutach bezczynności biurko osiągnęło zapisaną pozycję po jednym kliknięciu. Testy wykonano na jednym sparowanym proxy ESPHome. Do sprawdzenia pozostają przejazdy w pełnym zakresie, dokładność zatrzymania i działanie po całej nocy.
 
 **Aktualizujesz z 0.1.1 lub wersji testowej?** Po instalacji uruchom ponownie Home Assistant. Zachowaj wpis biurka, parowanie i zmierzone limity. Jeśli widzisz ostatnią znaną wysokość, wybierz **Odśwież odczyty**, aby sprawdzić ją bez poruszania blatem.
 

@@ -821,4 +821,14 @@ async def test_stalled_target_logs_feedback_and_completed_writes(caplog):
     assert "Motion target write completed" in caplog.text
     assert "Motion feedback: position_raw=1400 speed_raw=0" in caplog.text
     assert "Motion stalled: direction=-1" in caplog.text
-    assert caplog.messages[-1] == "Motion control write completed: stop"
+    assert caplog.messages[-1].endswith("Motion control write completed: stop")
+    ids = {message.split()[0] for message in caplog.messages if "Motion " in message}
+    assert ids == {f"move={desk._move_id}"}
+
+
+async def test_concurrent_movements_have_distinct_log_ids(caplog):
+    desks = [controller(Transport()) for _ in range(2)]
+    with caplog.at_level("DEBUG", logger="custom_components.ha_linak.motion"):
+        await asyncio.gather(*(desk.move_to_cm(83) for desk in desks))
+    ids = {line.split()[0] for line in caplog.messages if "Motion target" in line}
+    assert len(ids) == 2

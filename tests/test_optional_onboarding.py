@@ -437,3 +437,21 @@ async def test_repeated_slot_three_timeouts_back_off_until_a_complete_read():
             assert desk.settings_health["reminders"].valid
             clock.return_value += 1
     await desk.disconnect()
+
+
+async def test_memory_backoff_resets_before_a_later_reminder_timeout():
+    desk = new_desk()
+    fake = ReplayBleak()
+    health = desk.settings_health["memories"]
+    health.retry_interval = 1800
+    health.retry_after = 1
+    fake.script(failures={Position.REMINDERS: "silent"})
+    with (
+        connections(fake),
+        patch("custom_components.ha_linak.client.QUERY_TIMEOUT", 0.02),
+        pytest.raises(TimeoutError),
+    ):
+        await desk.refresh()
+    assert health.retry_interval == 300
+    assert health.retry_after == 0
+    assert not health.valid

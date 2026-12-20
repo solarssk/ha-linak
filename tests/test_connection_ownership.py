@@ -1528,3 +1528,24 @@ async def test_idle_wake_retries_only_timed_out_proxy_pairing(hass, outcome):
             assert attempts == (1 if outcome in ("rejected", "other") else 2)
             assert connect.call_count == attempts + 1
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("failure", [BleakError("busy"), TimeoutError(), None])
+async def test_proxy_timeout_requires_confirmed_disconnect_before_retry(hass, failure):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        with (
+            patch.object(fake, "pair", side_effect=TimeoutError),
+            patch.object(fake, "disconnect", side_effect=failure, return_value=None),
+            patch.object(c.desk, "move_to_cm") as move,
+            pytest.raises(HomeAssistantError),
+        ):
+            await c.async_move_to_cm(83)
+        move.assert_not_called()
+        assert connect.call_count == 2  # setup and one wake
+        assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)

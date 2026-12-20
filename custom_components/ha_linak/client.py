@@ -589,22 +589,24 @@ class DeskClient:
                         allow_partial_settings, settings_interval
                     )
             except BaseException as error:
-                # The outer refresh deadline can expire inside pair(). Capture
-                # the backend before cleanup detaches the failed transport.
-                proxy_timeout = self._proxy_pairing_timed_out(error)
-                await self._discard_after_read_error(error)
-                if proxy_timeout:
+                client = self.client
+                closed = await self._discard_after_read_error(error)
+                if closed and self._proxy_pairing_timed_out(error, client):
                     raise ProxyPairingTimeout("ESPHome pairing timed out") from error
                 raise
             finally:
                 self._wake_owner = None
 
-    def _proxy_pairing_timed_out(self, error: BaseException) -> bool:
+    def _proxy_pairing_timed_out(
+        self, error: BaseException, client: BleakClient | None
+    ) -> bool:
+        """The first refresh deadline can expire inside ESPHome pairing."""
         return (
             isinstance(error, TimeoutError)
             and self.stage == "pairing"
-            and self.client is not None
-            and backend_category(self.client) == "bleak_esphome"
+            and client is not None
+            and backend_category(client) == "bleak_esphome"
+            and not client.is_connected
         )
 
     async def _check_wake_identity(self) -> None:
@@ -617,8 +619,8 @@ class DeskClient:
         if activation_request(identity) is None:
             self._active_for = self._wake_owner
 
-    async def _discard_after_read_error(self, error: BaseException) -> None:
-        """Retain cleanup ownership through repeated caller cancellation."""
+    async def _discard_after_read_error(self, error: BaseException) -> bool:
+        """Drain cleanup before propagating cancellation and report whether it succeeded."""
         cancelled = isinstance(error, asyncio.CancelledError)
         settled = asyncio.gather(self.disconnect(), return_exceptions=True)
         while not settled.done():
@@ -633,6 +635,7 @@ class DeskClient:
             _LOGGER.debug("BLE cleanup failed: %s", type(cleanup_error).__name__)
         if cancelled:
             raise asyncio.CancelledError from None
+        return cleanup_error is None
 
     async def read_protocol_inventory(
         self, section: ResearchSection
@@ -1019,6 +1022,10 @@ class DeskClient:
             )
             if memories is not None:
                 state.memories = memories
+                # A later reminder failure must not undo a successful memory read.
+                health = self.settings_health["memories"]
+                health.retry_after = 0
+                health.retry_interval = SETTINGS_RETRY_INTERVAL
         if reminders_due:
             reminders = self._decode_optional(
                 decode_reminders,
@@ -1104,7 +1111,6 @@ class DeskClient:
         if valid:
             health.last_success = monotonic()
             health.retry_after = 0
-            health.retry_interval = SETTINGS_RETRY_INTERVAL
         elif health.error is None:
             _LOGGER.warning("LINAK %s response invalid; group unavailable", group)
         health.valid = valid

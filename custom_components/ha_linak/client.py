@@ -223,6 +223,7 @@ class DeskClient:
         self.adapter = AUTO
         self.allow_adapter_fallback = False
         self.position_sequence = 0
+        self._active_for: asyncio.Task[Any] | None = None
         self.wake_connect_timeout: float | None = None
         self.link_started_at = 0.0
         self.link_ready_at: float | None = None
@@ -557,7 +558,11 @@ class DeskClient:
         return payload
 
     async def refresh(
-        self, *, allow_partial_settings: bool = False, settings_interval: float = 0
+        self,
+        *,
+        allow_partial_settings: bool = False,
+        settings_interval: float = 0,
+        motion_owner: asyncio.Task[Any] | None = None,
     ) -> DeskState:
         self._require_unreleased()
         if self.control_busy:
@@ -572,9 +577,17 @@ class DeskClient:
                     else REFRESH_TIMEOUT
                 )
                 async with asyncio.timeout(budget):
-                    return await self._refresh_with_recovery(
+                    state = await self._refresh_with_recovery(
                         allow_partial_settings, settings_interval
                     )
+                    if motion_owner is not None:
+                        self._set_stage("wake_activation_check")
+                        async with asyncio.timeout(2):
+                            identity = await self._query(ReadCommand.USER_ID, 17)
+                        if activation_request(identity) is None:
+                            self._active_for = motion_owner
+                        self._set_stage("ready")
+                    return state
             except BaseException as error:
                 await self._discard_after_read_error(error)
                 raise
@@ -1402,6 +1415,10 @@ class DeskClient:
             self._calibration_task = None
             self.changed()
 
+    def clear_motion_check(self) -> None:
+        """A wake identity check belongs to one request and one BLE session."""
+        self._active_for = None
+
     async def move_to_cm(self, height_cm: float, settings: ControlSettings) -> None:
         await self._start_move(height_cm, settings)
 
@@ -1426,8 +1443,12 @@ class DeskClient:
             )
         self._check_control_properties(target=True)
         # Reserve before the first await; a competing action cannot queue a move.
+        verified = (
+            self._active_for is not None and self._active_for is asyncio.current_task()
+        )
+        self.clear_motion_check()
         task = self._motion_task = asyncio.create_task(
-            self._move(height_cm, settings, memory_index)
+            self._move(height_cm, settings, memory_index, verified)
         )
         self.last_control_result = "moving"
         self._motion_stop_sent = False
@@ -1527,6 +1548,7 @@ class DeskClient:
         height_cm: float | None,
         settings: ControlSettings,
         memory_index: int | None,
+        verified: bool,
     ) -> None:
         controller: MotionController | None = None
         async with self._lock:
@@ -1548,7 +1570,8 @@ class DeskClient:
                 assert height_cm is not None
                 limits.target(height_cm, offset)
                 self.state.offset_raw = offset
-                await self._activate_client("movement")
+                if not verified:
+                    await self._activate_client("movement")
                 assert self.client is not None
                 transport = _LiveMotionTransport(self)
                 controller = MotionController(
@@ -1696,6 +1719,7 @@ class DeskClient:
             health.valid = False
 
     async def _disconnect_link(self) -> None:
+        self.clear_motion_check()
         self._cancel_link_update()
         self._closing = True
         self._link_lost = True

@@ -74,6 +74,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         self.idle_released = False
         self.waking = False
         self.last_wake: dict[str, float | str] = {}
+        self._motion_owner: asyncio.Task[object] | None = None
         self._wake_cancelled = False
         self._first_wake_budget: float | None = None
         self._wake_retry_after: float | None = None
@@ -774,7 +775,12 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             )
         desk = await self._async_resolve_desk()
         try:
-            state = await desk.refresh(allow_partial_settings=True)
+            if not self.waking or self._motion_owner is None:
+                state = await desk.refresh(allow_partial_settings=True)
+            else:
+                state = await desk.refresh(
+                    allow_partial_settings=True, motion_owner=self._motion_owner
+                )
             await self._discard_if_released(desk)
             self.disconnected_reading_groups = None
             self._reset_idle()
@@ -985,6 +991,18 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         if action == "stop" and self.waking:
             self._wake_cancelled = True
             return
+        if action != "stop" and self.idle_released and not self.waking:
+            self._motion_owner = asyncio.current_task()
+            try:
+                await self._dispatch_control(action, value)
+            finally:
+                self._motion_owner = None
+                if self.desk is not None:
+                    self.desk.clear_motion_check()
+            return
+        await self._dispatch_control(action, value)
+
+    async def _dispatch_control(self, action: str, value: float) -> None:
         desk = await self._async_prepare_control(action)
         settings = self.controls
         backend = self.bluetooth_backend or "not_connected"

@@ -1394,3 +1394,37 @@ async def test_stalled_initial_read_discards_session_before_retry(hass):
             move.assert_awaited_once()
             assert not motion_writes(fake)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("inactive", [False, True])
+async def test_wake_identity_timeout_precedes_any_activation_or_travel(hass, inactive):
+    from custom_components.ha_linak.protocol import ReadCommand
+
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        original = c.desk._query
+        attempts = 0
+        fake.activation = int(not inactive)
+
+        async def query(command, *args, **kwargs):
+            nonlocal attempts
+            if command == ReadCommand.USER_ID:
+                attempts += 1
+                if attempts == 1:
+                    assert not motion_writes(fake)
+                    raise TimeoutError
+            return await original(command, *args, **kwargs)
+
+        with patch.object(c.desk, "_query", query):
+            await c.async_move_to_memory(0)
+            assert attempts == (4 if inactive else 2)
+            assert connect.call_count == 3
+            assert fake.activation == 1
+            assert c.desk._active_for is None
+            await c.async_move_to_cm(83)
+            assert attempts == (5 if inactive else 3)
+        await hass.config_entries.async_unload(entry.entry_id)

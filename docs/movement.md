@@ -18,6 +18,8 @@ flowchart TD
     Stop --> Result[Complete, interrupt or fail]
 ```
 
+On an explicit wake for travel, the read-only client identity check has a two-second deadline. A timeout discards the session before any activation or target write. A verified active identity is valid only for the requesting task on that connection. An inactive client still requires activation and verification under the movement lock.
+
 Preparation checks the live offset and selected memory under exclusive ownership. It rejects invalid bounds, an empty slot or an out-of-range target before activation or motion. Inactive clients receive one protected activation using the unchanged identifier, followed by status/identifier verification. An already active client receives no activation write.
 
 Polling, connection establishment and idle Stop never activate a client. Foreground activation does not change the height reference, stored positions, reminders or firmware limits. See [protected setting exchanges](protocol.md#protected-setting-exchanges).

@@ -25,7 +25,7 @@ Control a height-adjustable desk with a LINAK **DPG1C** panel from Home Assistan
 
 \* DPG1C was checked on one panel within the [documented test scope](docs/hardware-results.md). This does not mean every function and device version has been fully validated.
 
-**Supervise desk movement on DPG1C with 0.2.0.** Two short preset requests on one paired ESPHome proxy completed on the first click after five minutes of inactivity. Full-range travel, physical stopping accuracy and overnight reliability still need verification.
+**Supervise desk movement on DPG1C.** Two short preset requests on one paired ESPHome proxy completed on the first click after five minutes of inactivity. Full-range travel, physical stopping accuracy and overnight reliability still need verification.
 
 **Updating from 0.1.1 or a release candidate?** Restart Home Assistant after installation. Keep your desk entry, pairing and measured limits. If the height is marked as last known, select **Refresh readings** to check it without moving the desk.
 

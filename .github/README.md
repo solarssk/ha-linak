@@ -60,10 +60,9 @@
 
 \* DPG1C was checked on one panel within the [documented test scope](../docs/hardware-results.md). This does not mean every function and device version has been fully validated.
 
-**0.1.1 is for supervised use on DPG1C.** Hardware acceptance is not complete:
+**Supervise desk movement on DPG1C with 0.2.0.** Two short preset requests on one paired ESPHome proxy completed on the first click after five minutes of inactivity. Full-range travel, physical stopping accuracy and overnight reliability still need verification.
 
-- Full-range arrival, physical stopping accuracy and repeatable panel handback remain unverified.
-- Local BlueZ recovery waits one second for advertising to resume. After a live link drops, the first BLE connection phase has a 20-second limit. A failed recovery retries once after one second. Startup and later failures retry after 30, 60, 120 and then 300 seconds while Keep connected is on. A new advertisement can accelerate recovery. Long-term Bluetooth reliability and recovery from panel sleep remain unverified.
+**Updating from 0.1.1 or a release candidate?** Restart Home Assistant after installation. Keep your desk entry, pairing and measured limits. If the height is marked as last known, select **Refresh readings** to check it without moving the desk.
 
 Before using automations, read the [release notes](../CHANGELOG.md) and [remaining hardware tests](../docs/hardware-results.md#hardware-acceptance-matrix).
 

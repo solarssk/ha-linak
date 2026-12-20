@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+## 0.2.0
+
+Add the LINAK Desk card from the dashboard picker, choose a Bluetooth adapter and decide when the desk should disconnect. This release packages the same integration code as 0.2.0-rc.10.
+
+### ⚠️ Before you update
+
+- Restart Home Assistant after installing the update. Keep the existing desk entry, pairing and measured height limits.
+- Leave routing on **Auto** to let Home Assistant select an adapter. If you switch to an ESPHome proxy, pair through that proxy. A local bond does not transfer.
+
+### ✨ New
+
+- Configure saved positions, the height slider and optional wake on view in the English or Polish card editor.
+- Enable **Disconnect when idle** to release Bluetooth after 1 to 120 minutes. The default interval is five minutes.
+- Check **Connection** for the last wake result and elapsed time. After an idle restart, use **Refresh readings** to check the height without moving the desk.
+
+### 🔧 Improvements
+
+- Keep last known readings visible with `stale: true` while disconnected. A height or preset request checks fresh readings before travel.
+- Retry eligible connection or read failures once within the 20-second wake deadline. Stop cancels a pending wake. Reconnection never replays a movement command.
+
+### 🐛 Fixes
+
+- Keep a working session when Bluetooth advertisements disappear. Retry unexpected disconnections even without a new advertisement.
+- Preserve the previous readings if the wake identity check fails. Confirm travel decisions with direct position reads.
+
+### 📌 Known limitations
+
+- Local adjustments remain invisible until the next successful read. A fixed adapter cannot fall back to another radio.
+- Supervise travel. Short preset tests on one DPG1C do not establish overnight reliability, full-range accuracy or physical stopping distance. See [hardware evidence](docs/hardware-results.md#pairing-and-idle-wake-through-a-fixed-proxy).
+
 ## 0.2.0-rc.10
 
 A single height or preset request can recover from a stalled Bluetooth read before the desk moves. The integration never retries a movement command.

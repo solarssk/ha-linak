@@ -222,7 +222,7 @@ class DeskClient:
         self.device_callback = device_callback
         self.adapter = AUTO
         self.allow_adapter_fallback = False
-        self.position_sequence = 0
+        self._wake_owner: asyncio.Task[Any] | None = None
         self._active_for: asyncio.Task[Any] | None = None
         self.wake_connect_timeout: float | None = None
         self.link_started_at = 0.0
@@ -392,13 +392,14 @@ class DeskClient:
                 pending.set_result(bytes(data))
 
     def _position(self, generation: int, data: bytearray) -> None:
-        if generation != self._generation:
+        if generation != self._generation or self._wake_owner is not None:
+            # During a motion wake the final direct read supplies the position.
+            # A callback must not mutate the previously published state.
             return
         was_ready = self._ready
         previous = self.state.position
         try:
             self.state.position = decode_position(bytes(data))
-            self.position_sequence += 1
         except ValueError:
             self._ready = False
         else:
@@ -568,6 +569,7 @@ class DeskClient:
         if self.control_busy:
             return self.state
         async with self._lock:
+            self._wake_owner = motion_owner
             try:
                 # Bound discovery through the final position read on the first
                 # wake attempt. Cleanup still owns the link before a retry.
@@ -577,20 +579,24 @@ class DeskClient:
                     else REFRESH_TIMEOUT
                 )
                 async with asyncio.timeout(budget):
-                    state = await self._refresh_with_recovery(
+                    return await self._refresh_with_recovery(
                         allow_partial_settings, settings_interval
                     )
-                    if motion_owner is not None:
-                        self._set_stage("wake_activation_check")
-                        async with asyncio.timeout(2):
-                            identity = await self._query(ReadCommand.USER_ID, 17)
-                        if activation_request(identity) is None:
-                            self._active_for = motion_owner
-                        self._set_stage("ready")
-                    return state
             except BaseException as error:
                 await self._discard_after_read_error(error)
                 raise
+            finally:
+                self._wake_owner = None
+
+    async def _check_wake_identity(self) -> None:
+        """Check the requesting task before publishing any part of its snapshot."""
+        if self._wake_owner is None:
+            return
+        self._set_stage("wake_activation_check")
+        async with asyncio.timeout(2):
+            identity = await self._query(ReadCommand.USER_ID, 17)
+        if activation_request(identity) is None:
+            self._active_for = self._wake_owner
 
     async def _discard_after_read_error(self, error: BaseException) -> None:
         """Retain cleanup ownership through repeated caller cancellation."""
@@ -928,6 +934,7 @@ class DeskClient:
         memories_valid, reminders_valid = await self._refresh_optional(
             state, memories_due, reminders_due, allow_partial_settings
         )
+        await self._check_wake_identity()
         self._set_stage("position_read")
         state.position = decode_position(
             bytes(await self._io(self.client.read_gatt_char(HEIGHT_UUID), IO_TIMEOUT))
@@ -1751,24 +1758,8 @@ class _LiveMotionTransport(BleakMotionTransport):
         assert desk.client is not None
         super().__init__(desk.client)
         self.desk = desk
-        self._after_write: int | None = None
-
-    async def write_target(self, payload: bytes) -> None:
-        await super().write_target(payload)
-        self._after_write = self.desk.position_sequence
 
     async def read_position(self) -> PositionSample:
-        # Only consume feedback received after this target write. The
-        # initial safety read and silent panels still require a GATT read.
-        sequence, self._after_write = self._after_write, None
-        if (
-            sequence is not None
-            and self.desk.position_sequence > sequence
-            and self.desk.connected
-            and self.desk.client is self.client
-            and self.desk.state.position is not None
-        ):
-            return self.desk.state.position
         sample = await super().read_position()
         previous = self.desk.state.position
         self.desk.state.position = sample

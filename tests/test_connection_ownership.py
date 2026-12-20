@@ -1451,3 +1451,40 @@ async def test_restart_without_advertisement_clears_motion_owner(hass):
         assert coordinator.desk.connected
         assert not motion_writes(fake)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_failed_identity_cannot_publish_or_store_wake_notifications(hass):
+    from custom_components.ha_linak.protocol import HEIGHT_UUID, ReadCommand
+
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        previous = c.data.position
+        saved = dict(entry.data["idle_snapshot_v1"])
+        original = c.desk._query
+        attempts = 0
+
+        async def query(command, *args, **kwargs):
+            nonlocal attempts
+            if command == ReadCommand.USER_ID:
+                attempts += 1
+                fake.callbacks[HEIGHT_UUID](
+                    None, bytearray(struct.pack("<HH", 1900, 0))
+                )
+                assert c.data.position == previous
+                assert entry.data["idle_snapshot_v1"] == saved
+                raise TimeoutError
+            return await original(command, *args, **kwargs)
+
+        fake.position += 500
+        with patch.object(c.desk, "_query", query):
+            with pytest.raises(HomeAssistantError):
+                await c.async_move_to_memory(0)
+        assert attempts == 2
+        assert c.data.position == previous
+        assert entry.data["idle_snapshot_v1"] == saved
+        assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)

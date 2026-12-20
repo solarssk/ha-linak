@@ -39,7 +39,7 @@ The slider's integer presentation is separate from wire precision. Saved-positio
 
 ## Command loop and budgets
 
-The current sequence sends control Stop, then wake, then repeated target writes. The first position check always reads the desk. After each target write, the controller waits for the command interval and uses the latest position notification received since that write. If none arrived, it reads the position directly. Each notification can satisfy only one iteration.
+The current sequence sends control Stop, then wake, then repeated target writes. The controller reads the position directly before travel and after each target interval. Notifications update the displayed height, but their delivery time cannot establish when the panel measured the position.
 
 | Constant | Value | Meaning |
 | --- | --- | --- |

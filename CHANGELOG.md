@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.2.0-rc.10
+
+A single height or preset request can recover from a stalled Bluetooth read before the desk moves. The integration never retries a movement command.
+
+### 🐛 Fixes
+
+- Keep the previous readings until the wake identity check and final height read succeed.
+- Check the client identity during wake and retry a stalled initial read once within the existing 20-second deadline.
+- Show a sleep icon for Disconnect when idle.
+
 ## 0.2.0-rc.9
 
 You can now add the LINAK Desk card from the dashboard picker. The integration also retries stalled connections sooner when you select an ESPHome proxy.

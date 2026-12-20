@@ -19,7 +19,7 @@ gh attestation verify ha_linak.zip \
 
 Replace `v0.1.0` with the release tag you downloaded. Use GitHub CLI 2.49.0 or newer. Install the archive only after both commands succeed. The archive contains `custom_components/ha_linak/`; the checksum detects accidental changes, while the attestation binds the archive digest to the repository's tagged workflow run.
 
-For a release candidate, keep the full suffix in the tag. For example, manifest version `0.2.0-rc.9` corresponds to `refs/tags/v0.2.0-rc.9`. A build from a pull request branch cannot verify that tag.
+For a release candidate, keep the full suffix in the tag. For example, manifest version `0.2.0-rc.10` corresponds to `refs/tags/v0.2.0-rc.10`. A build from a pull request branch cannot verify that tag.
 
 ## Build and attach release assets
 

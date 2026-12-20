@@ -1141,3 +1141,20 @@ async def test_unrequested_worker_cancellation_remains_a_ha_error(hass):
         assert error.value.translation_key == "movement_failed"
     assert not fake.is_connected
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_delayed_notification_cannot_confirm_target_arrival():
+    from custom_components.ha_linak.client import _LiveMotionTransport
+
+    desk, fake = await connected_desk()
+    transport = _LiveMotionTransport(desk)
+    notify = fake.callbacks[HEIGHT_UUID]
+    notify(None, bytearray(struct.pack("<HH", 1440, 0)))
+    assert (await transport.read_position()).position_raw == 1438
+    await transport.write_target(struct.pack("<H", 1500))
+    fake.position = 1460
+    notify(None, bytearray(struct.pack("<HH", 1500, 0)))
+    assert (await transport.read_position()).position_raw == 1460
+    fake.position = 1500
+    assert (await transport.read_position()).position_raw == 1500
+    await desk.disconnect()

@@ -54,7 +54,7 @@ class LinakIdleSwitch(LinakEntity, SwitchEntity):
     """Allow the display to sleep between requests."""
 
     _attr_entity_category = EntityCategory.CONFIG
-    _attr_icon = "mdi:bluetooth-sleep"
+    _attr_icon = "mdi:sleep"
 
     @property
     def available(self) -> bool:

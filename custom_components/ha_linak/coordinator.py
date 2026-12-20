@@ -23,6 +23,7 @@ from .client import (
     DeskClient,
     DeskLinkLost,
     DeskState,
+    ProxyPairingTimeout,
     backend_category,
 )
 from .connection_intent import remember_connection, wants_connection
@@ -282,7 +283,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         if self.last_update_success or not isinstance(error, UpdateFailed):
             return
         cause = error.__cause__
-        if not isinstance(cause, DeskLinkLost) and not (
+        if not isinstance(cause, (DeskLinkLost, ProxyPairingTimeout)) and not (
             isinstance(cause, TimeoutError)
             and self.desk is not None
             and self.desk.stage not in {"pairing", "idle"}

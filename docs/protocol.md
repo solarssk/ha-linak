@@ -112,7 +112,7 @@ The client discards the connection instead of guessing whenever request and repl
 | Event | Connection | Optional groups | Caller sees |
 | --- | --- | --- | --- |
 | Timeout of a required query, a capabilities barrier or the final height read | Discarded; its callbacks are dropped | All invalid until reread | `TimeoutError` |
-| Timeout of a memory or reminder query during setup/runtime | Discarded; fresh connection and required reads before any publication | Failed group unavailable for five minutes, including across reconnects; other groups are reread | Fresh height if recovery succeeds, otherwise the recovery error |
+| Timeout of a memory or reminder query during setup/runtime | Discarded; fresh connection and required reads before any publication | Retry delays survive reconnects. Memories wait 5, 10, 20 then 30 minutes. Reminders wait five minutes. Other groups are reread | Fresh height if recovery succeeds, otherwise the recovery error |
 | Link lost while a request is pending, or in the same loop turn as its reply | Discarded, even if the reply arrived first | All invalid | `DeskLinkLost` |
 | Malformed capabilities, offset or barrier reply | Discarded, also in a runtime refresh | All invalid | `ValueError` |
 | Malformed memory or reminders reply during setup or runtime refresh | Kept | Only that group is invalid, with its cached value retained but unavailable; the other group stays valid and the remaining queries still run | No error; the next due check rereads only the invalid group |

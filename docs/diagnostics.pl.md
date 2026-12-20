@@ -8,11 +8,17 @@ Po uruchomieniu HA encja Połączenie dla wcześniej zarejestrowanego biurka mo�
 
 ## Ponawianie połączenia
 
+Jeśli podczas wybudzania po bezczynności parowanie przez ESPHome przekroczy limit czasu, w logu może pojawić się `ProxyPairingTimeout`. Integracja zamyka sesję i ponawia połączenie raz w ramach tych samych 20 sekund. Odmowa uwierzytelnienia lub brak potwierdzenia rozłączenia kończy próbę. Integracja nie powtarza polecenia ruchu.
+
 Po utracie lokalnej sesji BlueZ integracja czeka sekundę na wznowienie reklam. Pięć sekund po uzyskaniu gotowości rozpoznanego panelu DPG integracja prosi lokalny adapter o 60 ms między transmisjami i 4 s na wykrycie utraty łącza. Krótkie zakłócenia mogą wtedy nie zerwać sesji, ale wykrycie trwałej utraty zasięgu może potrwać dłużej. Proxy nie otrzymują tego żądania.
 
 Po utracie sesji pierwsza próba zestawienia BLE ma limit 20 sekund. Po niepowodzeniu integracja ponawia próbę po sekundzie. Przy starcie i po kolejnych niepowodzeniach z włączoną opcją Utrzymuj połączenie próby następują po 30, 60, 120, a następnie 300 sekundach. Nowa reklama może przyspieszyć próbę. Zdrowe połączenie nie jest okresowo odpytywane. Celowe rozłączenie i wyładowanie integracji anulują timer, a zamykanie HA blokuje kolejne próby.
 
 Diagnostyka zawiera `recovery.attempts` (próby odzyskania w tle od załadowania), `recovery.consecutive_failures` (błędy od udanego połączenia lub celowego rozłączenia) i `recovery.next_retry_seconds` (czas do następnej próby; `null` oznacza brak timera). Liczniki nie oznaczają pojedynczych prób wykonywanych wewnątrz connectora. Ponowienie nie gwarantuje, że panel przyjmie połączenie.
+
+Po kolejnych przekroczeniach czasu odczytu pamięci integracja czeka 5, 10, 20, a potem 30 minut przed kolejnym możliwym odczytem. Pełny odczyt pamięci przywraca początkowy odstęp. Dla przypomnień odstęp wynosi zawsze pięć minut. Sam upływ czasu nie wywołuje odczytu.
+
+Numer `move=` pozwala rozdzielić wpisy z jednoczesnych przejazdów kilku biurek. Przy błędzie `no_progress` zachowaj znaczniki czasu od aktywacji do końcowego polecenia Stop. Zakończenie zapisu Bluetooth nie potwierdza ruchu blatu. Porównaj kolejne odczyty pozycji i prędkości. Kierunek `+1` oznacza ruch w górę, a `-1` w dół. Zatrzymanie i rozłączenie mogą opóźnić komunikat o błędzie. Przed wysłaniem logów usuń nazwy urządzeń i lokalizacji. Odczyty mogą ujawniać sposób korzystania z biurka.
 
 ## Zgłoszenie i logi po polsku
 

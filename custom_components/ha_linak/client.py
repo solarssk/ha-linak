@@ -89,6 +89,7 @@ BLUEZ_RECONNECT_GRACE = 1
 IO_TIMEOUT = 10
 QUERY_TIMEOUT = 8
 SETTINGS_RETRY_INTERVAL = 300
+MAX_MEMORY_RETRY_INTERVAL = 1800
 PAIR_TIMEOUT = 30
 DEVICE_NAME_UUID = "00002a00-0000-1000-8000-00805f9b34fb"
 BLUETOOTH_BACKENDS = tuple(
@@ -157,6 +158,10 @@ class DeskPairingTimeout(TimeoutError):
     """Bluetooth authentication exceeded its deadline."""
 
 
+class ProxyPairingTimeout(DeskPairingTimeout):
+    """ESPHome did not finish pairing before the refresh or pairing deadline."""
+
+
 class OptionalReadTimeout(TimeoutError):
     """An optional query expired; its session must be discarded."""
 
@@ -188,6 +193,7 @@ class SettingsHealth:
     last_success: float | None = None
     error: str | None = None
     retry_after: float = 0
+    retry_interval: int = SETTINGS_RETRY_INTERVAL
 
 
 async def _close_dropped_client(client: BleakClient) -> None:
@@ -583,10 +589,25 @@ class DeskClient:
                         allow_partial_settings, settings_interval
                     )
             except BaseException as error:
-                await self._discard_after_read_error(error)
+                client = self.client
+                closed = await self._discard_after_read_error(error)
+                if closed and self._proxy_pairing_timed_out(error, client):
+                    raise ProxyPairingTimeout("ESPHome pairing timed out") from error
                 raise
             finally:
                 self._wake_owner = None
+
+    def _proxy_pairing_timed_out(
+        self, error: BaseException, client: BleakClient | None
+    ) -> bool:
+        """The first refresh deadline can expire inside ESPHome pairing."""
+        return (
+            isinstance(error, TimeoutError)
+            and self.stage == "pairing"
+            and client is not None
+            and backend_category(client) == "bleak_esphome"
+            and not client.is_connected
+        )
 
     async def _check_wake_identity(self) -> None:
         """Check the requesting task before publishing any part of its snapshot."""
@@ -598,8 +619,8 @@ class DeskClient:
         if activation_request(identity) is None:
             self._active_for = self._wake_owner
 
-    async def _discard_after_read_error(self, error: BaseException) -> None:
-        """Retain cleanup ownership through repeated caller cancellation."""
+    async def _discard_after_read_error(self, error: BaseException) -> bool:
+        """Drain cleanup before propagating cancellation and report whether it succeeded."""
         cancelled = isinstance(error, asyncio.CancelledError)
         settled = asyncio.gather(self.disconnect(), return_exceptions=True)
         while not settled.done():
@@ -614,6 +635,7 @@ class DeskClient:
             _LOGGER.debug("BLE cleanup failed: %s", type(cleanup_error).__name__)
         if cancelled:
             raise asyncio.CancelledError from None
+        return cleanup_error is None
 
     async def read_protocol_inventory(
         self, section: ResearchSection
@@ -773,10 +795,14 @@ class DeskClient:
                 await self._disconnect_link()
                 health = self.settings_health[error.group]
                 health.error = "timeout"
-                health.retry_after = monotonic() + SETTINGS_RETRY_INTERVAL
+                delay = health.retry_interval
+                health.retry_after = monotonic() + delay
+                if error.group == "memories":
+                    health.retry_interval = min(delay * 2, MAX_MEMORY_RETRY_INTERVAL)
                 _LOGGER.warning(
-                    "LINAK %s read timed out; reconnecting with group unavailable",
+                    "LINAK %s read timed out; reconnecting with group unavailable, retry in %ds at earliest",
                     error.group,
+                    delay,
                 )
 
     async def _connect(self) -> None:
@@ -996,6 +1022,10 @@ class DeskClient:
             )
             if memories is not None:
                 state.memories = memories
+                # A later reminder failure must not undo a successful memory read.
+                health = self.settings_health["memories"]
+                health.retry_after = 0
+                health.retry_interval = SETTINGS_RETRY_INTERVAL
         if reminders_due:
             reminders = self._decode_optional(
                 decode_reminders,

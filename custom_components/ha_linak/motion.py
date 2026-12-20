@@ -8,6 +8,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
+from itertools import count
 import logging
 import math
 import struct
@@ -23,6 +24,7 @@ from .protocol import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+_MOVE_IDS = count(1)
 
 CONTROL_UUID = "99fa0002-338a-1024-8a49-009c0215f78a"
 TARGET_UUID = "99fa0031-338a-1024-8a49-009c0215f78a"
@@ -168,6 +170,7 @@ class MotionController:
         self.offset_raw = offset_raw
         self._on_start = on_start
         self._on_cleanup = on_cleanup
+        self._move_id = 0
         self._task: asyncio.Task[None] | None = None
         self._stop_task: asyncio.Task[None] | None = None
         self._closed = False
@@ -181,6 +184,11 @@ class MotionController:
     async def _control(self, payload: bytes) -> None:
         async with asyncio.timeout(IO_TIMEOUT):
             await self.transport.write_control(payload)
+        _LOGGER.debug(
+            "move=%d Motion control write completed: %s",
+            self._move_id,
+            "stop" if payload == STOP else "wake",
+        )
 
     @staticmethod
     def _announce(observer: Callable[[], None] | None) -> None:
@@ -198,7 +206,14 @@ class MotionController:
                 "Desk disconnected; movement will not resume", MotionFailure.LINK_LOST
             )
         async with asyncio.timeout(READ_TIMEOUT):
-            position = (await self.transport.read_position()).position_raw
+            sample = await self.transport.read_position()
+        position = sample.position_raw
+        _LOGGER.debug(
+            "move=%d Motion feedback: position_raw=%d speed_raw=%d",
+            self._move_id,
+            position,
+            sample.speed_raw,
+        )
         if not self.limits.minimum_raw <= position <= self.limits.maximum_raw:
             raise MotionError(
                 "Position is outside the measured travel limits",
@@ -240,6 +255,7 @@ class MotionController:
         if self.moving:
             raise MotionError("Another movement is active; stop it first")
         # No await between the busy check and reservation.
+        self._move_id = next(_MOVE_IDS)
         task = self._task = asyncio.create_task(self._move(target))
         try:
             await task
@@ -271,6 +287,9 @@ class MotionController:
                         )
                     async with asyncio.timeout(IO_TIMEOUT):
                         await self.transport.write_target(payload)
+                    _LOGGER.debug(
+                        "move=%d Motion target write completed", self._move_id
+                    )
                     # Target writes require a timed keepalive, rather than an
                     # event emitted by the desk. Schedule that deadline explicitly.
                     tick = asyncio.Event()
@@ -293,6 +312,12 @@ class MotionController:
                         progress_at = loop.time()
                         best_position = position
                     elif loop.time() - progress_at >= STALL_TIMEOUT:
+                        _LOGGER.debug(
+                            "move=%d Motion stalled: direction=%+d elapsed=%.3fs",
+                            self._move_id,
+                            direction,
+                            loop.time() - progress_at,
+                        )
                         raise MotionError(
                             "Desk stopped making progress", MotionFailure.STALLED
                         )

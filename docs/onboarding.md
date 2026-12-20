@@ -44,7 +44,7 @@ The official HA 2026.10.4 integration stores the address in `data.address`; a mi
 
 ## Setup sequence
 
-The wizard validates the desk before creating an entry and retains a healthy connection across foreground steps. Unused memories need not be filled. Memory/reminder query timeouts discard the session and may recover fresh height on a new connection, leaving the failed group unavailable for five minutes. Setup can finish with unavailable optional groups; capabilities, offset and position remain required. See [failure handling](protocol.md#failure-handling-by-event).
+The wizard validates the desk before creating an entry and retains a healthy connection across foreground steps. Unused memories need not be filled. Memory/reminder query timeouts discard the session and may recover fresh height on a new connection, leaving the failed group unavailable for at least five minutes. Setup can finish with unavailable optional groups; capabilities, offset and position remain required. See [failure handling](protocol.md#failure-handling-by-event).
 
 ```mermaid
 flowchart TD

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 🔧 Improvements
+
+- Space out saved-position reads after repeated timeouts to reduce Bluetooth interruptions. The wait starts at five minutes and grows to 30 minutes until a complete read succeeds.
+- Include control writes, raw position and speed readings, and time without progress in movement debug logs.
+
+### 🐛 Fixes
+
+- Retry an ESPHome pairing timeout once during idle wake, within the original 20-second deadline. An authentication rejection or unconfirmed disconnect ends the request.
+
 ## 0.2.1
 
 ### ⚠️ Before you update

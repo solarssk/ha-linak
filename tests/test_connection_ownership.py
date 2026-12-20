@@ -1488,3 +1488,64 @@ async def test_failed_identity_cannot_publish_or_store_wake_notifications(hass):
         assert entry.data["idle_snapshot_v1"] == saved
         assert not motion_writes(fake)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("outcome", ["budget", "timeout", "twice", "rejected", "other"])
+async def test_idle_wake_retries_only_timed_out_proxy_pairing(hass, outcome):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        if outcome == "other":
+            fake.backend_id = "other"
+        attempts = 0
+
+        async def pair():
+            nonlocal attempts
+            attempts += 1
+            assert not motion_writes(fake)
+            if outcome == "rejected":
+                raise BleakError("authentication rejected")
+            if attempts == 1 and outcome == "budget":
+                await asyncio.Event().wait()
+            if attempts == 1 or outcome == "twice":
+                raise TimeoutError
+
+        with (
+            patch("custom_components.ha_linak.client.FIRST_WAKE_REFRESH_TIMEOUT", 0.3),
+            patch.object(fake, "pair", pair),
+            patch.object(c.desk, "move_to_cm") as move,
+        ):
+            if outcome in ("budget", "timeout"):
+                await c.async_move_to_cm(83)
+                move.assert_awaited_once()
+            else:
+                with pytest.raises(HomeAssistantError):
+                    await c.async_move_to_cm(83)
+                move.assert_not_called()
+            assert attempts == (1 if outcome in ("rejected", "other") else 2)
+            assert connect.call_count == attempts + 1
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("failure", [BleakError("busy"), TimeoutError(), None])
+async def test_proxy_timeout_requires_confirmed_disconnect_before_retry(hass, failure):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        with (
+            patch.object(fake, "pair", side_effect=TimeoutError),
+            patch.object(fake, "disconnect", side_effect=failure, return_value=None),
+            patch.object(c.desk, "move_to_cm") as move,
+            pytest.raises(HomeAssistantError),
+        ):
+            await c.async_move_to_cm(83)
+        move.assert_not_called()
+        assert connect.call_count == 2  # setup and one wake
+        assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)

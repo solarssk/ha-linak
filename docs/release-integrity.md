@@ -13,11 +13,11 @@ shasum -a 256 -c ha_linak.zip.sha256
 gh attestation verify ha_linak.zip \
   --repo solarssk/ha-linak \
   --signer-workflow solarssk/ha-linak/.github/workflows/release-artifact.yml \
-  --source-ref refs/tags/v0.2.1 \
+  --source-ref refs/tags/v0.2.2 \
   --bundle ha_linak.intoto.jsonl
 ```
 
-Replace `v0.2.1` with the release tag you downloaded. Use GitHub CLI 2.49.0 or newer. Install the archive only after both commands succeed. The archive contains `custom_components/ha_linak/`; the checksum detects accidental changes, while the attestation binds the archive digest to the repository's tagged workflow run.
+Replace `v0.2.2` with the release tag you downloaded. Use GitHub CLI 2.49.0 or newer. Install the archive only after both commands succeed. The archive contains `custom_components/ha_linak/`; the checksum detects accidental changes, while the attestation binds the archive digest to the repository's tagged workflow run.
 
 For a release candidate, keep the full suffix in the tag. For example, manifest version `0.2.0-rc.10` corresponds to `refs/tags/v0.2.0-rc.10`. A build from a pull request branch cannot verify that tag.
 
@@ -35,7 +35,7 @@ Build the same installation archive locally with:
 python scripts/build_release_artifact.py --output-dir dist
 ```
 
-For a tagged build, also provide its tag, for example `--tag v0.2.1`. The archive contains only the integration directory, excludes Python bytecode and cache directories, and uses the tagged commit time instead of the current time. Rebuilding the same commit with the same Python and zlib toolchain produces the same ZIP bytes.
+For a tagged build, also provide its tag, for example `--tag v0.2.2`. The archive contains only the integration directory, excludes Python bytecode and cache directories, and uses the tagged commit time instead of the current time. Rebuilding the same commit with the same Python and zlib toolchain produces the same ZIP bytes.
 
 ## Fuzz the protocol decoders
 

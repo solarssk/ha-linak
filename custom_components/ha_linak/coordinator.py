@@ -996,11 +996,15 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
             try:
                 await self._dispatch_control(action, value)
             finally:
-                self._motion_owner = None
-                if self.desk is not None:
-                    self.desk.clear_motion_check()
+                self._clear_motion_owner()
             return
         await self._dispatch_control(action, value)
+
+    def _clear_motion_owner(self) -> None:
+        """Release the request even when discovery never created a desk."""
+        self._motion_owner = None
+        if self.desk is not None:
+            self.desk.clear_motion_check()
 
     async def _dispatch_control(self, action: str, value: float) -> None:
         desk = await self._async_prepare_control(action)

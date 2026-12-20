@@ -284,7 +284,7 @@ class LinakCoordinator(DataUpdateCoordinator[DeskState]):
         if not isinstance(cause, DeskLinkLost) and not (
             isinstance(cause, TimeoutError)
             and self.desk is not None
-            and self.desk.stage == "connection"
+            and self.desk.stage not in {"pairing", "idle"}
         ):
             return
         if (

@@ -82,6 +82,7 @@ from .protocol import (
 _LOGGER = logging.getLogger(__name__)
 
 REFRESH_TIMEOUT = 60
+FIRST_WAKE_REFRESH_TIMEOUT = 10
 FIRST_RECONNECT_TIMEOUT = 20
 LINK_SETTLE_SECONDS = 5
 BLUEZ_RECONNECT_GRACE = 1
@@ -221,6 +222,7 @@ class DeskClient:
         self.device_callback = device_callback
         self.adapter = AUTO
         self.allow_adapter_fallback = False
+        self.position_sequence = 0
         self.wake_connect_timeout: float | None = None
         self.link_started_at = 0.0
         self.link_ready_at: float | None = None
@@ -395,6 +397,7 @@ class DeskClient:
         previous = self.state.position
         try:
             self.state.position = decode_position(bytes(data))
+            self.position_sequence += 1
         except ValueError:
             self._ready = False
         else:
@@ -561,7 +564,14 @@ class DeskClient:
             return self.state
         async with self._lock:
             try:
-                async with asyncio.timeout(REFRESH_TIMEOUT):
+                # Bound discovery through the final position read on the first
+                # wake attempt. Cleanup still owns the link before a retry.
+                budget = (
+                    FIRST_WAKE_REFRESH_TIMEOUT
+                    if self.wake_connect_timeout is not None
+                    else REFRESH_TIMEOUT
+                )
+                async with asyncio.timeout(budget):
                     return await self._refresh_with_recovery(
                         allow_partial_settings, settings_interval
                     )
@@ -1717,8 +1727,24 @@ class _LiveMotionTransport(BleakMotionTransport):
         assert desk.client is not None
         super().__init__(desk.client)
         self.desk = desk
+        self._after_write: int | None = None
+
+    async def write_target(self, payload: bytes) -> None:
+        await super().write_target(payload)
+        self._after_write = self.desk.position_sequence
 
     async def read_position(self) -> PositionSample:
+        # Only consume feedback received after this target write. The
+        # initial safety read and silent panels still require a GATT read.
+        sequence, self._after_write = self._after_write, None
+        if (
+            sequence is not None
+            and self.desk.position_sequence > sequence
+            and self.desk.connected
+            and self.desk.client is self.client
+            and self.desk.state.position is not None
+        ):
+            return self.desk.state.position
         sample = await super().read_position()
         previous = self.desk.state.position
         self.desk.state.position = sample

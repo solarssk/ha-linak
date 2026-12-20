@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Retry a stalled initial Bluetooth read before movement within the existing wake deadline.
+- Use fresh height notifications during travel to avoid redundant Bluetooth reads.
+- Show a sleep icon for Disconnect when idle.
+
 ## 0.2.0-rc.9
 
 You can now add the LINAK Desk card from the dashboard picker. The integration also retries stalled connections sooner when you select an ESPHome proxy.

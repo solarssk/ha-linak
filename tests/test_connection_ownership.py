@@ -765,6 +765,7 @@ async def test_idle_switch_busy_manual_release_and_memory(hass):
         idle = registry.async_get_entity_id(
             "switch", DOMAIN, f"{ADDRESS}_idle_disconnect"
         )
+        assert hass.states.get(idle).attributes["icon"] == "mdi:sleep"
         assert hass.states.get(idle).state == "off"
         await hass.services.async_call(
             "switch", "turn_on", {"entity_id": idle}, blocking=True
@@ -1311,7 +1312,7 @@ async def test_completed_move_rechecks_only_residual_speed(hass, residual):
         await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize("route", ["esphome", "local", "missing"])
+@pytest.mark.parametrize("route", ["esphome", "local", "missing", "position_read"])
 async def test_fixed_proxy_uses_direct_wake_before_one_retry(hass, route):
     """Retry a stalled proxy open without scanning unrelated adapters."""
     fake = MotionBleak()
@@ -1327,7 +1328,9 @@ async def test_fixed_proxy_uses_direct_wake_before_one_retry(hass, route):
             source = "other" if route == "missing" else "fixed"
 
         scanner = (
-            SimpleNamespace(source="fixed") if route == "local" else ProxyScanner()
+            SimpleNamespace(source="fixed")
+            if route in {"local", "position_read"}
+            else ProxyScanner()
         )
         budgets = []
         original = c.desk.refresh
@@ -1336,7 +1339,9 @@ async def test_fixed_proxy_uses_direct_wake_before_one_retry(hass, route):
             budgets.append(c.desk.wake_connect_timeout)
             assert c.desk.adapter == "fixed"
             if len(budgets) == 1:
-                c.desk._set_stage("connection")
+                c.desk._set_stage(
+                    "position_read" if route == "position_read" else "connection"
+                )
                 raise TimeoutError
             return await original(**kwargs)
 
@@ -1357,5 +1362,35 @@ async def test_fixed_proxy_uses_direct_wake_before_one_retry(hass, route):
             await tick(hass, 301)
             await c.async_read_now()
             assert "last_wake_retry_after_seconds" not in c.last_wake
+            assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_stalled_initial_read_discards_session_before_retry(hass):
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (_, connect):
+        await start(hass, entry)
+        c = entry.runtime_data
+        await tick(hass, 301)
+        original = fake.read_gatt_char
+        stalled = False
+
+        async def read(uuid):
+            nonlocal stalled
+            if c.desk.stage == "position_read" and not stalled:
+                stalled = True
+                await asyncio.Event().wait()
+            return await original(uuid)
+
+        with (
+            patch("custom_components.ha_linak.client.FIRST_WAKE_REFRESH_TIMEOUT", 0.3),
+            patch.object(fake, "read_gatt_char", read),
+            patch.object(c.desk, "move_to_memory") as move,
+        ):
+            await c.async_move_to_memory(0)
+            assert stalled
+            assert connect.call_count == 3
+            move.assert_awaited_once()
             assert not motion_writes(fake)
         await hass.config_entries.async_unload(entry.entry_id)

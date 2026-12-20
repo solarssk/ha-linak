@@ -37,7 +37,7 @@ The slider's integer presentation is separate from wire precision. Saved-positio
 
 ## Command loop and budgets
 
-The current sequence sends control Stop, then wake, then repeated target writes. Each iteration waits before a fresh position read. Target transmission and reading are serialized, so the effective target interval also includes transport/read latency.
+The current sequence sends control Stop, then wake, then repeated target writes. The first position check always reads the desk. After each target write, the controller waits for the command interval and uses the latest position notification received since that write. If none arrived, it reads the position directly. Each notification can satisfy only one iteration.
 
 | Constant | Value | Meaning |
 | --- | --- | --- |

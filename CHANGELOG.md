@@ -2,12 +2,21 @@
 
 ## Unreleased
 
-- Show a wake in progress across dashboard views and increase the contrast and size of the last known height label.
-- Give the selected position a brief press effect that respects reduced motion.
-- Fit controls to the dashboard column, pair each memory switch with its name and keep status updates in the header.
-- Use native Home Assistant form controls, keep previews quiet and show Stop only during movement requests.
-- Bundle the LINAK Desk dashboard card and its English and Polish visual editor.
-- Start a known, manually selected ESPHome proxy directly and retry a stalled connection sooner within the existing wake deadline.
+## 0.2.0-rc.9
+
+You can now add the LINAK Desk card from the dashboard picker. The integration also retries stalled connections sooner when you select an ESPHome proxy.
+
+### ✨ New
+
+- Choose a desk, name saved positions and configure the height slider in the English or Polish visual editor.
+- Enable wake on view if you want the card to read the height when opened. New cards leave this off by default.
+
+### 🔧 Improvements
+
+- Keep status updates in the header and show the last known height while the desk sleeps.
+- Show a wake in progress across views and keep preview controls inactive.
+- Fit controls to narrow columns and respect reduced motion when highlighting a pressed position.
+- Connect directly through a known, manually selected ESPHome proxy and retry within the existing wake deadline.
 
 ## 0.2.0-rc.8
 

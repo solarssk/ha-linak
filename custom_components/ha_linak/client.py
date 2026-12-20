@@ -158,6 +158,10 @@ class DeskPairingTimeout(TimeoutError):
     """Bluetooth authentication exceeded its deadline."""
 
 
+class ProxyPairingTimeout(DeskPairingTimeout):
+    """ESPHome did not finish pairing before the refresh or pairing deadline."""
+
+
 class OptionalReadTimeout(TimeoutError):
     """An optional query expired; its session must be discarded."""
 
@@ -585,10 +589,23 @@ class DeskClient:
                         allow_partial_settings, settings_interval
                     )
             except BaseException as error:
+                # The outer refresh deadline can expire inside pair(). Capture
+                # the backend before cleanup detaches the failed transport.
+                proxy_timeout = self._proxy_pairing_timed_out(error)
                 await self._discard_after_read_error(error)
+                if proxy_timeout:
+                    raise ProxyPairingTimeout("ESPHome pairing timed out") from error
                 raise
             finally:
                 self._wake_owner = None
+
+    def _proxy_pairing_timed_out(self, error: BaseException) -> bool:
+        return (
+            isinstance(error, TimeoutError)
+            and self.stage == "pairing"
+            and self.client is not None
+            and backend_category(self.client) == "bleak_esphome"
+        )
 
     async def _check_wake_identity(self) -> None:
         """Check the requesting task before publishing any part of its snapshot."""

@@ -8,6 +8,8 @@ Po uruchomieniu HA encja Połączenie dla wcześniej zarejestrowanego biurka mo�
 
 ## Ponawianie połączenia
 
+Jeśli podczas wybudzania po bezczynności parowanie przez ESPHome przekroczy limit czasu, w logu może pojawić się `ProxyPairingTimeout`. Integracja zamyka sesję i ponawia połączenie raz w ramach tych samych 20 sekund. Odmowa uwierzytelnienia kończy próbę. Integracja nie powtarza polecenia ruchu.
+
 Po utracie lokalnej sesji BlueZ integracja czeka sekundę na wznowienie reklam. Pięć sekund po uzyskaniu gotowości rozpoznanego panelu DPG integracja prosi lokalny adapter o 60 ms między transmisjami i 4 s na wykrycie utraty łącza. Krótkie zakłócenia mogą wtedy nie zerwać sesji, ale wykrycie trwałej utraty zasięgu może potrwać dłużej. Proxy nie otrzymują tego żądania.
 
 Po utracie sesji pierwsza próba zestawienia BLE ma limit 20 sekund. Po niepowodzeniu integracja ponawia próbę po sekundzie. Przy starcie i po kolejnych niepowodzeniach z włączoną opcją Utrzymuj połączenie próby następują po 30, 60, 120, a następnie 300 sekundach. Nowa reklama może przyspieszyć próbę. Zdrowe połączenie nie jest okresowo odpytywane. Celowe rozłączenie i wyładowanie integracji anulują timer, a zamykanie HA blokuje kolejne próby.

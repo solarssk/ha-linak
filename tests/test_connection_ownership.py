@@ -1428,3 +1428,26 @@ async def test_wake_identity_timeout_precedes_any_activation_or_travel(hass, ina
             await c.async_move_to_cm(83)
             assert attempts == (5 if inactive else 3)
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_restart_without_advertisement_clears_motion_owner(hass):
+    """A missing desk must not leave a pending move for a later read."""
+    fake = MotionBleak()
+    entry = await add_entry(hass, idle_disconnect=True)
+    with radio(fake) as (lookup, connect):
+        await start(hass, entry)
+        await hass.config_entries.async_unload(entry.entry_id)
+        await start(hass, entry)
+        coordinator = entry.runtime_data
+        connect.reset_mock()
+        lookup.return_value = None
+        with pytest.raises(HomeAssistantError):
+            await coordinator.async_move_to_memory(0)
+        connect.assert_not_called()
+        assert coordinator.desk is None
+        assert coordinator._motion_owner is None
+        lookup.return_value = DEVICE
+        await coordinator.async_read_now()
+        assert coordinator.desk.connected
+        assert not motion_writes(fake)
+        await hass.config_entries.async_unload(entry.entry_id)

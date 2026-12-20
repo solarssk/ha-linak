@@ -16,7 +16,7 @@ Diagnostyka zawiera `recovery.attempts` (próby odzyskania w tle od załadowania
 
 Po kolejnych przekroczeniach czasu odczytu pamięci integracja czeka 5, 10, 20, a potem 30 minut przed kolejnym możliwym odczytem. Pełny odczyt pamięci przywraca początkowy odstęp. Dla przypomnień odstęp wynosi zawsze pięć minut. Sam upływ czasu nie wywołuje odczytu.
 
-Przy błędzie `no_progress` zachowaj znaczniki czasu od aktywacji do końcowego polecenia Stop. Zakończenie zapisu Bluetooth nie potwierdza ruchu blatu. Porównaj kolejne odczyty pozycji i prędkości. Zatrzymanie i rozłączenie mogą opóźnić komunikat o błędzie. Przed wysłaniem logów usuń nazwy urządzeń i lokalizacji. Odczyty mogą ujawniać sposób korzystania z biurka.
+Przy błędzie `no_progress` zachowaj znaczniki czasu od aktywacji do końcowego polecenia Stop. Zakończenie zapisu Bluetooth nie potwierdza ruchu blatu. Porównaj kolejne odczyty pozycji i prędkości. Kierunek `+1` oznacza ruch w górę, a `-1` w dół. Zatrzymanie i rozłączenie mogą opóźnić komunikat o błędzie. Przed wysłaniem logów usuń nazwy urządzeń i lokalizacji. Odczyty mogą ujawniać sposób korzystania z biurka.
 
 ## Zgłoszenie i logi po polsku
 

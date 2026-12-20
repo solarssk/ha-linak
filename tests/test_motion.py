@@ -812,12 +812,13 @@ async def test_nothing_is_announced_when_the_move_is_never_reserved():
 
 async def test_stalled_target_logs_feedback_and_completed_writes(caplog):
     transport = Transport((1400,))
+    desk = controller(transport)
     with caplog.at_level("DEBUG", logger="custom_components.ha_linak.motion"):
         with pytest.raises(MotionError, match="progress"):
-            await controller(transport).move_to_cm(81)
+            await desk.move_to_cm(81)
     assert transport.writes[-1] == STOP
     assert "Motion control write completed: wake" in caplog.text
     assert "Motion target write completed" in caplog.text
     assert "Motion feedback: position_raw=1400 speed_raw=0" in caplog.text
-    assert "Motion stalled: direction=down" in caplog.text
+    assert "Motion stalled: direction=-1" in caplog.text
     assert caplog.messages[-1] == "Motion control write completed: stop"

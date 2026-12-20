@@ -94,7 +94,7 @@ before submitting. Do not submit the report.
 
 ### Collect a narrow debug log
 
-For `no_progress`, keep the timestamps from activation through the final Stop. Compare each completed target write with the following raw position and speed. A completed write only tells you the Bluetooth call returned. A stall records the time since the best position toward the target. Stop and disconnect can delay the final HA error. Remove location and device names before sharing. Raw readings can reveal desk usage.
+For `no_progress`, keep the timestamps from activation through the final Stop. Compare each completed target write with the following raw position and speed. A completed write only tells you the Bluetooth call returned. A stall records the direction (`+1` up, `-1` down) and time since the best position toward the target. Stop and disconnect can delay the final HA error. Remove location and device names before sharing. Raw readings can reveal desk usage.
 
 On the LINAK integration card, use **Enable debug logging**, observe one safe occurrence, then **Disable debug logging** to finish and download the log. If the menu is unavailable, the HA `logger.set_level` action can enable the integration logger without restarting HA:
 

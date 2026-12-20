@@ -302,8 +302,8 @@ class MotionController:
                         best_position = position
                     elif loop.time() - progress_at >= STALL_TIMEOUT:
                         _LOGGER.debug(
-                            "Motion stalled: direction=%s elapsed=%.3fs",
-                            "up" if direction > 0 else "down",
+                            "Motion stalled: direction=%+d elapsed=%.3fs",
+                            direction,
                             loop.time() - progress_at,
                         )
                         raise MotionError(

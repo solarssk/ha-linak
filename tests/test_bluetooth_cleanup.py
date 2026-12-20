@@ -48,9 +48,12 @@ async def test_a_client_the_desk_dropped_is_closed_at_once():
     calls = count_disconnects(fake)
     fake.is_connected = False
     desk._disconnected(fake)
-    await asyncio.gather(*desk._cleanup_tasks)
+    assert desk._dropped_cleanup is not None
+    await desk._dropped_cleanup
+    desk._disconnected(fake)
+    await desk.disconnect()
     assert calls == [False]
-    assert not desk._cleanup_tasks
+    assert desk._dropped_cleanup is None
 
 
 @pytest.mark.asyncio
@@ -104,7 +107,7 @@ async def test_a_disconnect_from_another_client_is_ignored():
     desk, fake = await connected_desk()
     calls = count_disconnects(fake)
     desk._disconnected(SimpleNamespace(is_connected=False))
-    assert not desk._cleanup_tasks
+    assert desk._dropped_cleanup is None
     assert calls == []
 
 
@@ -113,7 +116,7 @@ def test_a_disconnect_outside_a_loop_does_not_raise():
     fake = FakeBleak()
     desk.client = fake
     desk._disconnected(fake)
-    assert not desk._cleanup_tasks
+    assert desk._dropped_cleanup is None
 
 
 def coordinator_stub():
@@ -217,3 +220,58 @@ async def test_an_unreachable_desk_is_explained_once_and_rearmed_on_recovery(
         await coordinator.async_refresh()
     assert coordinator.address not in hass.data[_UNREACHABLE_WARNED]
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["reconnect", "release", "cancel"])
+async def test_reconnect_waits_for_one_cleanup_of_the_dropped_client(outcome):
+    desk, fake = await connected_desk()
+    replacement = FakeBleak()
+    closing = asyncio.Event()
+    finish_close = asyncio.Event()
+    calls = 0
+
+    async def disconnect():
+        nonlocal calls
+        calls += 1
+        closing.set()
+        await finish_close.wait()
+
+    fake.disconnect = disconnect
+    fake.is_connected = False
+    desk._disconnected(fake)
+    desk._disconnected(fake)
+    await asyncio.wait_for(closing.wait(), 1)
+    with patch(
+        "custom_components.ha_linak.client.establish_connection",
+        return_value=replacement,
+    ) as connect:
+        refresh = asyncio.create_task(desk.refresh())
+        try:
+            await asyncio.sleep(0)
+            connect.assert_not_called()
+            if outcome != "reconnect":
+                release = asyncio.create_task(desk.release())
+                await asyncio.sleep(0)
+                assert not release.done()
+                if outcome == "cancel":
+                    refresh.cancel()
+                    await asyncio.sleep(0)
+                    assert not refresh.done()
+        finally:
+            finish_close.set()
+        if outcome == "reconnect":
+            await refresh
+            connect.assert_awaited_once()
+            assert desk.client is replacement
+        else:
+            await release
+            with pytest.raises(
+                asyncio.CancelledError if outcome == "cancel" else ConnectionError
+            ):
+                await refresh
+            connect.assert_not_called()
+            assert desk.client is None
+    assert calls == 1
+    assert desk._dropped_cleanup is None
+    await desk.disconnect()

@@ -257,7 +257,7 @@ class DeskClient:
         self._released = False
         self._operation_reset: asyncio.TimerHandle | None = None
         self._operation_resets_closed = False
-        self._cleanup_tasks: set[asyncio.Task[None]] = set()
+        self._dropped_cleanup: asyncio.Task[None] | None = None
         self.operation = OperationTracker(self._operation_changed)
         self._panel_movement = PanelMovementWatcher(self.operation)
 
@@ -340,7 +340,7 @@ class DeskClient:
         return self._link_lost and not self._closing
 
     def _disconnected(self, client: BleakClient) -> None:
-        if client is not self.client:
+        if client is not self.client or self._dropped_cleanup is not None:
             return
         self._cancel_link_update()
         self._close_in_background(client)
@@ -365,11 +365,11 @@ class DeskClient:
     def _close_in_background(self, client: BleakClient) -> None:
         """Close a dropped client at once instead of leaving its bus open until reconnect."""
         try:
-            task = asyncio.get_running_loop().create_task(_close_dropped_client(client))
+            loop = asyncio.get_running_loop()
         except RuntimeError:
             return
-        self._cleanup_tasks.add(task)
-        task.add_done_callback(self._cleanup_tasks.discard)
+        # Keep even a completed task until the dropped client is detached.
+        self._dropped_cleanup = loop.create_task(_close_dropped_client(client))
 
     def _notification(self, generation: int, data: bytearray) -> None:
         if generation != self._generation:
@@ -791,7 +791,7 @@ class DeskClient:
         if local_drop:
             # Give the peripheral time to leave its non-connectable beacon phase.
             await asyncio.sleep(BLUEZ_RECONNECT_GRACE)
-            self._require_unreleased()
+        self._require_unreleased()
         self._closing = False
         self._link_lost = False
         self.settings_at_disconnect = None
@@ -1742,13 +1742,25 @@ class DeskClient:
             self._pending.cancel()
         if self._product_pending is not None and not self._product_pending.done():
             self._product_pending.cancel()
-        if client is None:
-            return
-        if client.is_connected:
-            async with asyncio.timeout(IO_TIMEOUT):
-                await client.disconnect()
-        else:
-            await _close_dropped_client(client)
+        if client is not None and self._dropped_cleanup is None:
+            if client.is_connected:
+                async with asyncio.timeout(IO_TIMEOUT):
+                    await client.disconnect()
+                return
+            self._close_in_background(client)
+        if (cleanup := self._dropped_cleanup) is not None:
+            await self._wait_for_dropped_cleanup(cleanup)
+
+    async def _wait_for_dropped_cleanup(self, cleanup: asyncio.Task[None]) -> None:
+        """Share one bounded close across reconnect and concurrent release."""
+        try:
+            await asyncio.shield(cleanup)
+        except asyncio.CancelledError:
+            await _drain_cleanup(cleanup)
+            raise
+        finally:
+            if self._dropped_cleanup is cleanup:
+                self._dropped_cleanup = None
 
 
 class _LiveMotionTransport(BleakMotionTransport):

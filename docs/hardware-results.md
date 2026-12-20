@@ -32,6 +32,15 @@ With the proxy selected manually, four single HA height requests after five minu
 
 A development build with the residual speed check restored the last height after HA restarted without opening a session. Two separate stored-position requests woke the desk and completed with zero reported speed. A subsequent Stop interrupted a short move before its target. These results use panel feedback. Independent physical accuracy, display sleep and overnight reliability remain unverified.
 
+On 0.2.0-rc.10 with HA Core 2026.12.2, a supervised DPG1C test used one paired ESPHome proxy. The card used the default five-minute idle interval with wake on view disabled. Each request followed confirmed BLE disconnection by at least 20 seconds. There was no manual wake or preliminary refresh.
+
+| Saved position request | Idle time before disconnect | Wake duration | Click to HA completion |
+| --- | --- | --- | --- |
+| Lower | 300.55 s | 2.87 s | 5.80 s |
+| Raise | 300.05 s | 3.65 s | 6.73 s |
+
+Both requests completed on the first click. During the upward move, the displayed height briefly decreased by one centimeter. The readings alone cannot confirm a physical reversal. HA reported the expected final height in both directions. These two observations do not measure display sleep or long-term reliability.
+
 ### Local and mixed-path observations
 
 **Question:** why can the first post-restart connection fail through a nearby local adapter while a later proxy attempt succeeds?

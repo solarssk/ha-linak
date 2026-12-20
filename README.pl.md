@@ -25,10 +25,9 @@ Steruj biurkiem z regulacją wysokości i panelem LINAK **DPG1C** z Home Assista
 
 \* DPG1C sprawdzono na jednym panelu, w [opisanym zakresie testów](docs/hardware-results.md). Nie oznacza to pełnej weryfikacji każdej funkcji i wersji urządzenia.
 
-**0.1.1 jest do użycia pod nadzorem na DPG1C.** Akceptacja sprzętowa nie jest zakończona:
+**W wersji 0.2.0 nadzoruj ruch biurka z panelem DPG1C.** W dwóch krótkich próbach po pięciu minutach bezczynności biurko osiągnęło zapisaną pozycję po jednym kliknięciu. Testy wykonano na jednym sparowanym proxy ESPHome. Do sprawdzenia pozostają przejazdy w pełnym zakresie, dokładność zatrzymania i działanie po całej nocy.
 
-- Dojazd w pełnym zakresie, dokładność zatrzymania i powtarzalny powrót do obsługi panelu pozostają niezweryfikowane.
-- Po utracie lokalnego połączenia BlueZ integracja czeka sekundę na wznowienie reklam. Pierwsza próba zestawienia BLE ma limit 20 sekund. Jeśli się nie powiedzie, integracja ponawia próbę po sekundzie. Przy włączonej opcji Utrzymuj połączenie kolejne próby następują po 30, 60, 120, a następnie 300 sekundach. Nowa reklama może przyspieszyć próbę. Długotrwała niezawodność Bluetooth i odzyskiwanie po uśpieniu panelu pozostają niezweryfikowane.
+**Aktualizujesz z 0.1.1 lub wersji testowej?** Po instalacji uruchom ponownie Home Assistant. Zachowaj wpis biurka, parowanie i zmierzone limity. Jeśli widzisz ostatnią znaną wysokość, wybierz **Odśwież odczyty**, aby sprawdzić ją bez poruszania blatem.
 
 Przed użyciem automatyzacji przeczytaj [opis wydania](CHANGELOG.md) i [pozostałe testy sprzętowe](docs/hardware-results.md#hardware-acceptance-matrix).
 

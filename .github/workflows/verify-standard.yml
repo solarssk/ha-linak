@@ -1,0 +1,19 @@
+name: Verify standard
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: verify-standard-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: solarssk/playbook/.github/workflows/verify-tier.yml@2de0dfdb87504c3a5023d7597342a2e9b4597c0e  # v1.0.0
+    with:
+      tier: "2"
